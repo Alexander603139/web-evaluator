@@ -1,0 +1,146 @@
+// admin-ui/js/job.js
+(function () {
+    'use strict';
+
+    if (!window.wev.requireAuth()) return;
+
+    // Header UI
+    const user = window.wev.getCurrentUser();
+    if (user) {
+        document.getElementById('user-info').innerHTML =
+        '<strong>' + user.username + '</strong> <span class="text-muted">(' + user.role + ')</span>';
+    }
+    document.getElementById('logout-btn').addEventListener('click', () => {
+        if (confirm('Выйти из аккаунта?')) window.wev.logout();
+    });
+
+    // Get ID from URL
+    const urlParams = new URLSearchParams(window.location.search);
+    const jobId = urlParams.get('id');
+    const msg = document.getElementById('message');
+    const content = document.getElementById('content');
+
+    if (!jobId) {
+        window.wev.showMessage(msg, 'ID задачи не указан в URL (ожидается ?id=...)', 'error');
+        return;
+    }
+
+    let refreshTimer = null;
+
+    function statusClass(status) {
+        if (status === 'SUCCESS') return 'badge-success';
+        if (status === 'FAILED') return 'badge-failed';
+        return 'badge-pending';
+    }
+
+    function renderJob(data) {
+        content.style.display = 'block';
+        window.wev.hideMessage(msg);
+
+        // 1. Метаданные
+        document.getElementById('meta-id').textContent = data.jobId;
+        document.getElementById('meta-type').textContent = data.scenarioType;
+        document.getElementById('meta-url').textContent = data.targetUrl || '—';
+        document.getElementById('meta-created').textContent = window.wev.formatDate(data.createdAt);
+        document.getElementById('meta-finished').textContent = window.wev.formatDate(data.finishedAt);
+        document.getElementById('meta-duration').textContent = window.wev.formatDuration(data.startedAt, data.finishedAt);
+
+        const badge = document.getElementById('job-status');
+        badge.className = 'badge ' + statusClass(data.status);
+        badge.textContent = data.status;
+
+        // 2. Артефакты
+        if (data.report && data.report.artifacts && data.report.artifacts.htmlReport) {
+            const link = document.getElementById('html-report-link');
+            // Ссылка ведет на наш API, который проксирует и делает редирект на S3
+            link.href = '/api/v1/runs/' + jobId + '/report.html';
+            document.getElementById('artifacts-block').style.display = 'block';
+        } else {
+            document.getElementById('artifacts-block').style.display = 'none';
+        }
+
+        // 3. Сводка и шаги
+        if (data.report && data.report.summary) {
+            document.getElementById('summary-block').style.display = 'block';
+            document.getElementById('sum-total').textContent = data.report.summary.totalSteps || 0;
+            document.getElementById('sum-errors').textContent = data.report.summary.errorCount || 0;
+            document.getElementById('sum-goal').textContent = data.report.summary.goalAchieved ? 'Да' : 'Нет';
+        }
+
+        const tbody = document.getElementById('steps-body');
+        tbody.innerHTML = '';
+        const screenshotsGrid = document.getElementById('screenshots-grid');
+        screenshotsGrid.innerHTML = '';
+        let hasScreenshots = false;
+
+        if (data.report && data.report.steps && data.report.steps.length > 0) {
+            data.report.steps.forEach(step => {
+                const tr = document.createElement('tr');
+                const isFailed = step.status === 'failed';
+
+                // Формируем текст действия
+                let actionText = step.action || '';
+                if (step.target) actionText += ' → ' + step.target;
+                if (step.gherkinLine) actionText = step.gherkinLine; // Для BDD
+                if (!actionText && step.errors && step.errors.length > 0) actionText = 'Ошибка';
+
+                // Ошибки
+                let errorsHtml = '';
+                if (step.errors && step.errors.length > 0) {
+                    errorsHtml = '<div class="step-errors">' +
+                    step.errors.map(e => window.wev.escapeHtml(e)).join('<br>') +
+                    '</div>';
+                }
+
+                tr.innerHTML = `
+          <td class="mono">${step.stepNumber}</td>
+          <td><div>${window.wev.escapeHtml(actionText)}</div>${errorsHtml}</td>
+          <td><span class="badge ${statusClass(step.status)}">${step.status}</span></td>
+          <td class="text-muted text-sm">${new Date(step.timestamp).toLocaleTimeString('ru-RU')}</td>
+        `;
+                tbody.appendChild(tr);
+
+                // Собираем скриншоты
+                if (step.screenshotUrl) {
+                    hasScreenshots = true;
+                    const div = document.createElement('div');
+                    div.innerHTML = `
+            <a href="${step.screenshotUrl}" target="_blank" style="display:block; margin-bottom:8px;">
+              Шаг ${step.stepNumber} (открыть в новой вкладке)
+            </a>
+            <a href="${step.screenshotUrl}" target="_blank">
+              <img src="${step.screenshotUrl}" loading="lazy" alt="Скриншот шага ${step.stepNumber}">
+            </a>
+          `;
+                    screenshotsGrid.appendChild(div);
+                }
+            });
+        } else {
+            tbody.innerHTML = '<tr><td colspan="4" class="text-muted">Нет данных о шагах</td></tr>';
+        }
+
+        if (hasScreenshots) {
+            document.getElementById('screenshots-block').style.display = 'block';
+        } else {
+            document.getElementById('screenshots-block').style.display = 'none';
+        }
+
+        // 4. Автообновление, если задача еще в процессе
+        if (data.status === 'PENDING' || data.status === 'RUNNING') {
+            refreshTimer = setTimeout(loadData, 3000);
+        }
+    }
+
+    async function loadData() {
+        if (refreshTimer) clearTimeout(refreshTimer);
+        try {
+            const data = await window.wev.api.getRun(jobId);
+            renderJob(data);
+        } catch (err) {
+            if (err.status === 401) return; // редирект
+            window.wev.showMessage(msg, err.message || 'Не удалось загрузить данные задачи', 'error');
+        }
+    }
+
+    loadData();
+})();
