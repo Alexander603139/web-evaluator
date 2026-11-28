@@ -28,8 +28,10 @@
     let refreshTimer = null;
 
     function statusClass(status) {
-        if (status === 'SUCCESS') return 'badge-success';
-        if (status === 'FAILED') return 'badge-failed';
+        if (!status) return 'badge-pending';
+        const s = status.toUpperCase();
+        if (s === 'SUCCESS') return 'badge-success';
+        if (s === 'FAILED') return 'badge-failed';
         return 'badge-pending';
     }
 
