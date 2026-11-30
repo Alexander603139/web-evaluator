@@ -147,6 +147,16 @@
         deleteApiKey: (id) => apiFetch(`/api/v1/api-keys/${encodeURIComponent(id)}`, {
             method: 'DELETE',
         }),
+
+        // Users (Admin only)
+        listUsers: () => apiFetch('/api/v1/users'),
+        createUser: (data) => apiFetch('/api/v1/users', {
+            method: 'POST',
+            body: JSON.stringify(data),
+        }),
+        deleteUser: (id) => apiFetch(`/api/v1/users/${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+        }),
     };
 
     // ============ UI helpers ============
@@ -196,4 +206,12 @@
             return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
         },
     };
+
+    // Скрываем вкладку для не-админов (теперь window.wev существует)
+    const currentUser = window.wev.getCurrentUser();
+    if (currentUser && currentUser.role !== 'ADMIN') {
+        const navLink = document.querySelector('a[href="users.html"]');
+        if (navLink) navLink.style.display = 'none';
+    }
+
 })();

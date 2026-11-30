@@ -8,7 +8,8 @@ import java.util.UUID;
 @Entity
 @Table(name = "users")
 @Getter
-@Setter@NoArgsConstructor
+@Setter
+@NoArgsConstructor
 @AllArgsConstructor
 @Builder
 public class User {
