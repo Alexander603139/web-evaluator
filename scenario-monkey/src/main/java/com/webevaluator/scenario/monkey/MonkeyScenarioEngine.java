@@ -24,13 +24,13 @@ import java.util.Random;
 @RequiredArgsConstructor
 public class MonkeyScenarioEngine implements ScenarioEngine {
 
-    private final PlaywrightActions playwright;
     private final ObjectMapper objectMapper;
     private final Random random = new Random();
     private final CredentialApplier credentialApplier;
 
     @Override
     public ScenarioResult execute(ScenarioContext context) {
+        PlaywrightActions playwright = new PlaywrightActions();
         MonkeyConfig config = parseConfig(context.getScenarioConfig());
         List<ScenarioStep> steps = new ArrayList<>();
 
@@ -38,13 +38,13 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
         long maxDurationMillis = config.getMaxDurationSeconds() * 1000L;
 
         try {
-            credentialApplier.applyHeaders(context.getCredential());
+            credentialApplier.applyHeaders(playwright, context.getCredential());
             playwright.navigate(context.getTargetUrl());
             playwright.waitForLoadState("networkidle");
             log.info("Opened page: {}", context.getTargetUrl());
 
             if (context.getCredential() != null && context.getCredential().getType() == CredentialType.FORM_LOGIN) {
-                credentialApplier.applyForm(context.getCredential());
+                credentialApplier.applyForm(playwright, context.getCredential());
             }
 
             for (int i = 1; i <= config.getTotalActions(); i++) {
@@ -54,7 +54,7 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
                     break;
                 }
 
-                MonkeyScenarioStep step = performAction(i, config, context.getJobId(), context.getArtifactUploader());
+                MonkeyScenarioStep step = performAction(playwright, i, config, context.getJobId(), context.getArtifactUploader());
                 steps.add(step);
                 log.info("Step {}: {} on {} - {}",
                         step.getStepNumber(), step.getAction(), step.getTarget(), step.getStatus());
@@ -96,7 +96,7 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
         }
     }
 
-    private MonkeyScenarioStep performAction(int stepNumber, MonkeyConfig config, UUID jobId, ArtifactUploader uploader) {
+    private MonkeyScenarioStep performAction(PlaywrightActions playwright, int stepNumber, MonkeyConfig config, UUID jobId, ArtifactUploader uploader) {
         List<String> errors = new ArrayList<>();
         String action = "";
         String target = "";

@@ -4,6 +4,7 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: web-evaluator-app
+    shm_size: '2gb'
     ports:
       - "8080:8080"
     environment:

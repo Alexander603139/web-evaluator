@@ -10,12 +10,10 @@ import java.util.Base64;
 
 @Slf4j
 @Component
-@RequiredArgsConstructor
 public class CredentialApplier {
-    private final PlaywrightActions playwright;
 
     /** Вызывать ДО navigate() */
-    public void applyHeaders(Credential credential) {
+    public void applyHeaders(PlaywrightActions playwright, Credential credential) {
         if (credential == null) return;
         if (credential.getType() == CredentialType.BEARER_TOKEN) {
             playwright.setExtraHeader("Authorization", "Bearer " + credential.getToken());
@@ -27,7 +25,7 @@ public class CredentialApplier {
     }
 
     /** Вызывать ПОСЛЕ navigate() */
-    public void applyForm(Credential credential) {
+    public void applyForm(PlaywrightActions playwright, Credential credential) {
         if (credential == null || credential.getType() != CredentialType.FORM_LOGIN) return;
         try {
             Page page = playwright.getPage();

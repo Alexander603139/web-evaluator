@@ -3,7 +3,6 @@ package com.webevaluator.uiactions;
 import com.microsoft.playwright.*;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
 import com.microsoft.playwright.options.LoadState;
 import com.microsoft.playwright.Page;
 
@@ -13,7 +12,6 @@ import java.util.Arrays;
 import java.util.List;
 
 @Slf4j
-@Component
 public class PlaywrightActions implements AutoCloseable {
 
     private final Playwright playwright;
