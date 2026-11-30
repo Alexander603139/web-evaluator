@@ -2,13 +2,14 @@ package com.webevaluator.api.controller;
 
 import com.webevaluator.core.domain.Role; // Импортируем Enum
 import com.webevaluator.core.domain.User;
-import com.webevaluator.core.repository.UserRepository;
+import com.webevaluator.auth.repository.UserRepository;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
+
 
 import java.time.OffsetDateTime;
 import java.util.List;
