@@ -1,5 +1,7 @@
 package com.webevaluator.api.controller;
 
+import com.webevaluator.auth.repository.UserRepository; // Используем тот репозиторий из модуля auth
+import com.webevaluator.core.domain.User;
 import com.webevaluator.core.security.UrlSecurityPolicy;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -9,12 +11,13 @@ import com.webevaluator.api.dto.RunResponse;
 import com.webevaluator.core.domain.Job;
 import com.webevaluator.orchestrator.service.JobService;
 import com.webevaluator.reporting.service.ReportService;
-import com.webevaluator.credentials.Credential;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -31,6 +34,22 @@ public class RunController {
     private final ReportService reportService;
     private final ObjectMapper objectMapper;
     private final UrlSecurityPolicy securityPolicy;
+    private final UserRepository userRepository; // <--- ДОБАВИЛИ РЕПОЗИТОРИЙ
+
+    // Вспомогательный метод для получения текущего пользователя
+    private User getCurrentUser() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated()) {
+            throw new RuntimeException("Unauthorized");
+        }
+        Object principal = auth.getPrincipal();
+        if (principal instanceof User) {
+            return (User) principal; // Для API-Key
+        }
+        // Для JWT (auth.getName() возвращает username)
+        return userRepository.findByUsername(auth.getName())
+                .orElseThrow(() -> new RuntimeException("User not found: " + auth.getName()));
+    }
 
     @PostMapping
     public ResponseEntity<RunResponse> createRun(@Valid @RequestBody RunRequest request) {
@@ -41,7 +60,8 @@ public class RunController {
                 request.getUrl(),
                 request.getScenarioType(),
                 request.getScenarioConfig(),
-                request.getCredential());
+                request.getCredential(),
+                getCurrentUser()); // <--- ПЕРЕДАЕМ ПОЛЬЗОВАТЕЛЯ
 
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .body(new RunResponse(job.getId(), job.getStatus()));
@@ -49,7 +69,8 @@ public class RunController {
 
     @GetMapping("/{jobId}")
     public ResponseEntity<JobResponse> getRun(@PathVariable("jobId") UUID jobId) {
-        Optional<Job> jobOpt = jobService.getJob(jobId);
+        // <--- ПЕРЕДАЕМ ПОЛЬЗОВАТЕЛЯ В СЕРВИС
+        Optional<Job> jobOpt = jobService.getJob(jobId, getCurrentUser());
         if (jobOpt.isEmpty()) return ResponseEntity.notFound().build();
 
         Job job = jobOpt.get();
@@ -81,7 +102,8 @@ public class RunController {
 
     @GetMapping
     public ResponseEntity<List<JobResponse>> listRuns() {
-        List<JobResponse> responses = jobService.listAll().stream()
+        // <--- ПЕРЕДАЕМ ПОЛЬЗОВАТЕЛЯ В СЕРВИС
+        List<JobResponse> responses = jobService.listAll(getCurrentUser()).stream()
                 .map(job -> JobResponse.builder()
                         .jobId(job.getId())
                         .scenarioType(job.getScenarioType())
