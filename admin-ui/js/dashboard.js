@@ -70,11 +70,16 @@
             return;
         }
 
+        // Проверяем, является ли текущий пользователь админом
+        const currentUser = window.wev.getCurrentUser();
+        const isAdmin = currentUser && currentUser.role === 'ADMIN';
+
         const rows = runs.map(function (run) {
             const jobId = run.jobId || run.id || '';
             const shortId = jobId ? jobId.substring(0, 8) : '—';
             const status = run.status || 'UNKNOWN';
             const createdAt = window.wev.formatDate(run.createdAt);
+            // Теперь это сработает, так как бэкенд присылает startedAt и finishedAt
             const duration = window.wev.formatDuration(run.startedAt, run.finishedAt);
 
             return (
@@ -87,6 +92,8 @@
             '<td><span class="badge ' + statusClass(status) + '">' +
             escapeHtml(status) + '</span></td>' +
             '<td>' + escapeHtml(run.scenarioType || '—') + '</td>' +
+            // Вставляем колонку с юзером только для админа
+            (isAdmin ? '<td>' + escapeHtml(run.username || '—') + '</td>' : '') +
             '<td class="mono" style="max-width:320px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" ' +
             'title="' + escapeHtml(run.targetUrl || '') + '">' +
             escapeHtml(run.targetUrl || '—') +
@@ -103,6 +110,8 @@
         '<th>ID</th>' +
         '<th>Статус</th>' +
         '<th>Сценарий</th>' +
+        // Вставляем заголовок только для админа
+        (isAdmin ? '<th>Пользователь</th>' : '') +
         '<th>URL</th>' +
         '<th>Создана</th>' +
         '<th>Длительность</th>' +

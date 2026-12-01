@@ -102,16 +102,26 @@ public class RunController {
 
     @GetMapping
     public ResponseEntity<List<JobResponse>> listRuns() {
-        // <--- ПЕРЕДАЕМ ПОЛЬЗОВАТЕЛЯ В СЕРВИС
         List<JobResponse> responses = jobService.listAll(getCurrentUser()).stream()
-                .map(job -> JobResponse.builder()
-                        .jobId(job.getId())
-                        .scenarioType(job.getScenarioType())
-                        .status(job.getStatus())
-                        .targetUrl(job.getTargetUrl())
-                        .createdAt(job.getCreatedAt())
-                        .error(job.getError())
-                        .build())
+                .map(job -> {
+                    // Создаем билдер и сразу заполняем его данными
+                    JobResponse.JobResponseBuilder builder = JobResponse.builder()
+                            .jobId(job.getId())
+                            .scenarioType(job.getScenarioType())
+                            .status(job.getStatus())
+                            .targetUrl(job.getTargetUrl())
+                            .createdAt(job.getCreatedAt())
+                            .startedAt(job.getStartedAt())   // <--- ПЕРЕДАЕМ НАПРЯМУЮ
+                            .finishedAt(job.getFinishedAt()) // <--- ПЕРЕДАЕМ НАПРЯМУЮ
+                            .error(job.getError());
+
+                    // Если у задачи есть пользователь, добавляем его имя
+                    if (job.getUser() != null) {
+                        builder.username(job.getUser().getUsername());
+                    }
+
+                    return builder.build();
+                })
                 .toList();
         return ResponseEntity.ok(responses);
     }

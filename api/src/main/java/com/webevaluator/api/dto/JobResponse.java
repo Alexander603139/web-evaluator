@@ -21,6 +21,7 @@ public class JobResponse {
     private OffsetDateTime finishedAt;
     private String error;
     private ReportData report;
+    private String username;
 
     @Data
     @Builder
