@@ -36,6 +36,7 @@ public class JobResponse {
         private int totalSteps;
         private int errorCount;
         private boolean goalAchieved;
+        private Long seed;
     }
 
     @Data

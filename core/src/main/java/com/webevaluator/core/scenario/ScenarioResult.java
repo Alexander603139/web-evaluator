@@ -11,5 +11,6 @@ public class ScenarioResult {
     private int totalSteps;
     private int errorCount;
     private boolean goalAchieved;
+    private Long seed;
     private List<ScenarioStep> steps;
 }

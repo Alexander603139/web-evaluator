@@ -25,7 +25,6 @@ import java.util.Random;
 public class MonkeyScenarioEngine implements ScenarioEngine {
 
     private final ObjectMapper objectMapper;
-    private final Random random = new Random();
     private final CredentialApplier credentialApplier;
 
     @Override
@@ -33,6 +32,11 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
         PlaywrightActions playwright = new PlaywrightActions();
         MonkeyConfig config = parseConfig(context.getScenarioConfig());
         List<ScenarioStep> steps = new ArrayList<>();
+
+        // 1. Инициализация Seed
+        long actualSeed = (config.getSeed() != null) ? config.getSeed() : new Random().nextLong();
+        Random random = new Random(actualSeed);
+        log.info("Monkey started with seed: {} (throttle: {}ms)", actualSeed, config.getThrottleMs());
 
         long startTime = System.currentTimeMillis();
         long maxDurationMillis = config.getMaxDurationSeconds() * 1000L;
@@ -54,10 +58,22 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
                     break;
                 }
 
-                MonkeyScenarioStep step = performAction(playwright, i, config, context.getJobId(), context.getArtifactUploader());
+                // Передаем random в метод performAction
+                MonkeyScenarioStep step = performAction(playwright, random, i, config, context.getJobId(), context.getArtifactUploader());
                 steps.add(step);
+
                 log.info("Step {}: {} on {} - {}",
                         step.getStepNumber(), step.getAction(), step.getTarget(), step.getStatus());
+
+                // 2. Throttle (пауза между действиями)
+                if (config.getThrottleMs() > 0) {
+                    try {
+                        Thread.sleep(config.getThrottleMs());
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                }
             }
 
             int errorCount = steps.stream()
@@ -65,10 +81,12 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
                     .mapToInt(s -> s.getErrors().size())
                     .sum();
 
+            // 3. Возвращаем Seed в результат
             return ScenarioResult.builder()
                     .totalSteps(steps.size())
                     .errorCount(errorCount)
                     .goalAchieved(errorCount == 0)
+                    .seed(actualSeed) // <--- Сохраняем seed
                     .steps(steps)
                     .build();
 
@@ -87,6 +105,7 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
                     .totalSteps(steps.size())
                     .errorCount(1)
                     .goalAchieved(false)
+                    .seed(actualSeed)
                     .steps(steps)
                     .build();
         } finally {
@@ -96,7 +115,8 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
         }
     }
 
-    private MonkeyScenarioStep performAction(PlaywrightActions playwright, int stepNumber, MonkeyConfig config, UUID jobId, ArtifactUploader uploader) {
+    // Добавили Random в аргументы
+    private MonkeyScenarioStep performAction(PlaywrightActions playwright, Random random, int stepNumber, MonkeyConfig config, UUID jobId, ArtifactUploader uploader) {
         List<String> errors = new ArrayList<>();
         String action = "";
         String target = "";

@@ -67,6 +67,7 @@
             document.getElementById('sum-total').textContent = data.report.summary.totalSteps || 0;
             document.getElementById('sum-errors').textContent = data.report.summary.errorCount || 0;
             document.getElementById('sum-goal').textContent = data.report.summary.goalAchieved ? 'Да' : 'Нет';
+            document.getElementById('sum-seed').textContent = data.report.summary.seed || '—';
         }
 
         const tbody = document.getElementById('steps-body');
