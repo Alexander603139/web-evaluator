@@ -9,8 +9,10 @@ import com.webevaluator.core.scenario.ScenarioStep;
 import com.webevaluator.uiactions.CredentialApplier;
 import com.webevaluator.uiactions.PlaywrightActions;
 import com.webevaluator.core.storage.ArtifactUploader;
+
 import java.net.URI;
 import java.util.UUID;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -59,22 +61,47 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
                 }
 
                 MonkeyScenarioStep step = performAction(playwright, random, i, config, context.getJobId(), context.getArtifactUploader());
-                steps.add(step);
+
+                // --- НАЧАЛО ФАЗЫ 4: Строгая проверка границ домена ---
+                if (config.isStayOnDomain()) {
+                    String currentUrl = playwright.getCurrentUrl();
+                    try {
+                        String currentHost = new URI(currentUrl).getHost();
+
+                        // Проверяем точное совпадение (с учетом www.)
+                        boolean isSameDomain = currentHost != null && (
+                                currentHost.equals(allowedDomain) ||
+                                        currentHost.equals("www." + allowedDomain) ||
+                                        allowedDomain.equals("www." + currentHost)
+                        );
+
+                        if (!isSameDomain) {
+                            log.info("Went out of domain ({} -> {}). Going back.", allowedDomain, currentHost);
+                            playwright.goBack();
+                            playwright.waitForLoadState("domcontentloaded");
+
+                            // Помечаем шаг как skipped, так как он привел к выходу за границы
+                            List<String> outOfBoundsErrors = new ArrayList<>(step.getErrors());
+                            outOfBoundsErrors.add("Out of domain bounds. Redirected back to " + allowedDomain);
+
+                            // Пересобираем шаг с новым статусом
+                            step = step.toBuilder()
+                                    .status("skipped")
+                                    .errors(outOfBoundsErrors)
+                                    .build();
+                        }
+                    } catch (Exception e) {
+                        log.warn("Failed to parse URL: {}", currentUrl);
+                    }
+                }
+                // --- КОНЕЦ ФАЗЫ 4 ---
+
+                steps.add(step); // ВАЖНО: добавляем шаг в список ТОЛЬКО ПОСЛЕ проверки домена
 
                 // Обработка stopOnFailure
                 if ("failed".equals(step.getStatus()) && config.isStopOnFailure()) {
                     log.warn("Stopping monkey early due to failure (stopOnFailure=true)");
                     break;
-                }
-
-                // Обработка stayOnDomain
-                if (config.isStayOnDomain()) {
-                    String currentUrl = playwright.getCurrentUrl();
-                    if (!currentUrl.startsWith("http") || !new URI(currentUrl).getHost().contains(allowedDomain)) {
-                        log.info("Went out of domain. Going back.");
-                        playwright.goBack();
-                        playwright.waitForLoadState("domcontentloaded");
-                    }
                 }
 
                 if (config.getThrottleMs() > 0) {
@@ -97,7 +124,10 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
             steps.add(MonkeyScenarioStep.builder().stepNumber(steps.size() + 1).action("fatal_error").status("failed").errors(List.of(e.getMessage())).build());
             return ScenarioResult.builder().totalSteps(steps.size()).errorCount(1).goalAchieved(false).seed(actualSeed).steps(steps).build();
         } finally {
-            try { playwright.close(); } catch (Exception ignored) {}
+            try {
+                playwright.close();
+            } catch (Exception ignored) {
+            }
         }
     }
 
@@ -127,8 +157,7 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
                 } else {
                     action = "click_skipped_no_elements";
                 }
-            }
-            else if (roll < config.getClickWeight() + config.getTypeWeight()) {
+            } else if (roll < config.getClickWeight() + config.getTypeWeight()) {
                 action = "type";
                 List<String> selectors = playwright.findInteractiveElements(config.getBlacklistSelectors());
                 if (!selectors.isEmpty()) {
@@ -136,8 +165,7 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
                     playwright.type(target, playwright.generateRandomText());
                     if (random.nextBoolean()) playwright.pressEnter();
                 }
-            }
-            else if (roll < config.getClickWeight() + config.getTypeWeight() + config.getScrollWeight()) {
+            } else if (roll < config.getClickWeight() + config.getTypeWeight() + config.getScrollWeight()) {
                 action = "scroll_drag";
                 if (random.nextBoolean()) {
                     playwright.scroll(0, random.nextInt(1000) - 500);
@@ -145,12 +173,10 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
                     // Случайный драг (свайп)
                     playwright.dragMouse(100, 100, 100 + random.nextInt(300), 100 + random.nextInt(300));
                 }
-            }
-            else if (roll < config.getClickWeight() + config.getTypeWeight() + config.getScrollWeight() + config.getKeyboardWeight()) {
+            } else if (roll < config.getClickWeight() + config.getTypeWeight() + config.getScrollWeight() + config.getKeyboardWeight()) {
                 action = "keyboard";
                 playwright.pressRandomKey();
-            }
-            else {
+            } else {
                 action = "navigation";
                 if (random.nextBoolean()) playwright.goBack();
                 else playwright.reload();
@@ -175,7 +201,9 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
                 byte[] screenshot = playwright.takeScreenshot();
                 String filename = "step_" + stepNumber + "_screenshot.png";
                 screenshotUrl = uploader.uploadArtifact(jobId.toString(), filename, screenshot);
-            } catch (Exception e) { log.warn("Screenshot upload failed: {}", e.getMessage()); }
+            } catch (Exception e) {
+                log.warn("Screenshot upload failed: {}", e.getMessage());
+            }
         }
 
         return MonkeyScenarioStep.builder()
