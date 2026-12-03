@@ -9,6 +9,7 @@ import com.webevaluator.core.scenario.ScenarioStep;
 import com.webevaluator.uiactions.CredentialApplier;
 import com.webevaluator.uiactions.PlaywrightActions;
 import com.webevaluator.core.storage.ArtifactUploader;
+import java.net.URI;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,147 +34,135 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
         MonkeyConfig config = parseConfig(context.getScenarioConfig());
         List<ScenarioStep> steps = new ArrayList<>();
 
-        // 1. Инициализация Seed
         long actualSeed = (config.getSeed() != null) ? config.getSeed() : new Random().nextLong();
         Random random = new Random(actualSeed);
         log.info("Monkey started with seed: {} (throttle: {}ms)", actualSeed, config.getThrottleMs());
 
         long startTime = System.currentTimeMillis();
         long maxDurationMillis = config.getMaxDurationSeconds() * 1000L;
+        String allowedDomain = "";
 
         try {
+            allowedDomain = new URI(context.getTargetUrl()).getHost();
             credentialApplier.applyHeaders(playwright, context.getCredential());
             playwright.navigate(context.getTargetUrl());
             playwright.waitForLoadState("networkidle");
-            log.info("Opened page: {}", context.getTargetUrl());
 
             if (context.getCredential() != null && context.getCredential().getType() == CredentialType.FORM_LOGIN) {
                 credentialApplier.applyForm(playwright, context.getCredential());
             }
 
             for (int i = 1; i <= config.getTotalActions(); i++) {
-                // Проверяем лимит времени
                 if (System.currentTimeMillis() - startTime > maxDurationMillis) {
-                    log.info("Reached max duration limit after {} actions", i - 1);
+                    log.info("Reached max duration limit");
                     break;
                 }
 
-                // Передаем random в метод performAction
                 MonkeyScenarioStep step = performAction(playwright, random, i, config, context.getJobId(), context.getArtifactUploader());
                 steps.add(step);
 
-                log.info("Step {}: {} on {} - {}",
-                        step.getStepNumber(), step.getAction(), step.getTarget(), step.getStatus());
+                // Обработка stopOnFailure
+                if ("failed".equals(step.getStatus()) && config.isStopOnFailure()) {
+                    log.warn("Stopping monkey early due to failure (stopOnFailure=true)");
+                    break;
+                }
 
-                // 2. Throttle (пауза между действиями)
-                if (config.getThrottleMs() > 0) {
-                    try {
-                        Thread.sleep(config.getThrottleMs());
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                        break;
+                // Обработка stayOnDomain
+                if (config.isStayOnDomain()) {
+                    String currentUrl = playwright.getCurrentUrl();
+                    if (!currentUrl.startsWith("http") || !new URI(currentUrl).getHost().contains(allowedDomain)) {
+                        log.info("Went out of domain. Going back.");
+                        playwright.goBack();
+                        playwright.waitForLoadState("domcontentloaded");
                     }
+                }
+
+                if (config.getThrottleMs() > 0) {
+                    Thread.sleep(config.getThrottleMs());
                 }
             }
 
-            int errorCount = steps.stream()
-                    .filter(s -> !s.getErrors().isEmpty())
-                    .mapToInt(s -> s.getErrors().size())
-                    .sum();
+            int errorCount = steps.stream().filter(s -> !s.getErrors().isEmpty()).mapToInt(s -> s.getErrors().size()).sum();
 
-            // 3. Возвращаем Seed в результат
             return ScenarioResult.builder()
                     .totalSteps(steps.size())
                     .errorCount(errorCount)
                     .goalAchieved(errorCount == 0)
-                    .seed(actualSeed) // <--- Сохраняем seed
+                    .seed(actualSeed)
                     .steps(steps)
                     .build();
 
         } catch (Exception e) {
             log.error("Monkey scenario failed", e);
-            steps.add(MonkeyScenarioStep.builder()
-                    .stepNumber(steps.size() + 1)
-                    .action("fatal_error")
-                    .target("")
-                    .status("failed")
-                    .timestamp(OffsetDateTime.now())
-                    .errors(List.of(e.getMessage()))
-                    .build());
-
-            return ScenarioResult.builder()
-                    .totalSteps(steps.size())
-                    .errorCount(1)
-                    .goalAchieved(false)
-                    .seed(actualSeed)
-                    .steps(steps)
-                    .build();
+            steps.add(MonkeyScenarioStep.builder().stepNumber(steps.size() + 1).action("fatal_error").status("failed").errors(List.of(e.getMessage())).build());
+            return ScenarioResult.builder().totalSteps(steps.size()).errorCount(1).goalAchieved(false).seed(actualSeed).steps(steps).build();
         } finally {
-            try {
-                playwright.close();
-            } catch (Exception ignored) {}
+            try { playwright.close(); } catch (Exception ignored) {}
         }
     }
 
-    // Добавили Random в аргументы
     private MonkeyScenarioStep performAction(PlaywrightActions playwright, Random random, int stepNumber, MonkeyConfig config, UUID jobId, ArtifactUploader uploader) {
         List<String> errors = new ArrayList<>();
-        String action = "";
+        String action = "unknown";
         String target = "";
         String status = "success";
 
         try {
-            List<String> selectors = playwright.findInteractiveElements();
-            if (selectors.isEmpty()) {
-                action = "scroll";
-                target = "window";
-                playwright.scroll(0, random.nextInt(1000));
-            } else {
-                String selector = selectors.get(random.nextInt(selectors.size()));
-                target = selector;
+            // Вычисляем сумму весов
+            int totalWeight = config.getClickWeight() + config.getTypeWeight() + config.getScrollWeight() + config.getKeyboardWeight() + config.getNavigationWeight();
+            int roll = random.nextInt(totalWeight);
 
-                String elementType = playwright.getElementType(selector);
-
-                if (elementType.equals("input") || elementType.equals("textarea")) {
-                    // Всегда type для полей ввода
-                    action = "type";
-                    String randomText = playwright.generateRandomText();
-                    playwright.type(selector, randomText);
-                    // Enter с вероятностью 50%
-                    if (random.nextBoolean()) {
-                        playwright.pressEnter();
+            if (roll < config.getClickWeight()) {
+                action = "click";
+                List<String> selectors = playwright.findInteractiveElements(config.getBlacklistSelectors());
+                if (!selectors.isEmpty()) {
+                    target = selectors.get(random.nextInt(selectors.size()));
+                    String elementType = playwright.getElementType(target);
+                    if (elementType.equals("input") || elementType.equals("textarea")) {
+                        playwright.type(target, playwright.generateRandomText());
+                        action = "type";
+                    } else {
+                        playwright.clickWithForce(target);
                     }
                 } else {
-                    // Для кнопок/ссылок — взвешенный выбор
-                    int rand = random.nextInt(100);
-                    if (rand < config.getClickWeight()) {
-                        action = "click";
-                        playwright.clickWithForce(selector);
-                    } else if (rand < config.getClickWeight() + config.getTypeWeight()) {
-                        action = "type";
-                        playwright.type(selector, playwright.generateRandomText());
-                    } else {
-                        action = "scroll";
-                        playwright.scroll(0, random.nextInt(500));
-                    }
+                    action = "click_skipped_no_elements";
                 }
+            }
+            else if (roll < config.getClickWeight() + config.getTypeWeight()) {
+                action = "type";
+                List<String> selectors = playwright.findInteractiveElements(config.getBlacklistSelectors());
+                if (!selectors.isEmpty()) {
+                    target = selectors.get(random.nextInt(selectors.size()));
+                    playwright.type(target, playwright.generateRandomText());
+                    if (random.nextBoolean()) playwright.pressEnter();
+                }
+            }
+            else if (roll < config.getClickWeight() + config.getTypeWeight() + config.getScrollWeight()) {
+                action = "scroll_drag";
+                if (random.nextBoolean()) {
+                    playwright.scroll(0, random.nextInt(1000) - 500);
+                } else {
+                    // Случайный драг (свайп)
+                    playwright.dragMouse(100, 100, 100 + random.nextInt(300), 100 + random.nextInt(300));
+                }
+            }
+            else if (roll < config.getClickWeight() + config.getTypeWeight() + config.getScrollWeight() + config.getKeyboardWeight()) {
+                action = "keyboard";
+                playwright.pressRandomKey();
+            }
+            else {
+                action = "navigation";
+                if (random.nextBoolean()) playwright.goBack();
+                else playwright.reload();
             }
 
             playwright.waitForLoadState("domcontentloaded");
-
         } catch (Exception e) {
-            // Игнорируем ошибки клика (элемент мог исчезнуть)
             log.debug("Action skipped: {}", e.getMessage());
-            if (action.isEmpty()) {
-                action = "unknown";  // чтобы не было пустых действий в отчёте
-            }
             status = "skipped";
         }
 
-        // Проверяем JS-ошибки страницы
-        List<String> pageErrors = playwright.getPageErrors().stream()
-                .map(e -> e.getMessage())
-                .toList();
+        List<String> pageErrors = playwright.getPageErrors().stream().map(e -> e.getMessage()).toList();
         if (!pageErrors.isEmpty()) {
             errors.addAll(pageErrors);
             status = "failed";
@@ -186,27 +175,19 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
                 byte[] screenshot = playwright.takeScreenshot();
                 String filename = "step_" + stepNumber + "_screenshot.png";
                 screenshotUrl = uploader.uploadArtifact(jobId.toString(), filename, screenshot);
-            } catch (Exception e) {
-                log.warn("Screenshot upload failed for step {}: {}", stepNumber, e.getMessage());
-            }
+            } catch (Exception e) { log.warn("Screenshot upload failed: {}", e.getMessage()); }
         }
 
         return MonkeyScenarioStep.builder()
-                .stepNumber(stepNumber)
-                .action(action)
-                .target(target)
-                .status(status)
-                .timestamp(OffsetDateTime.now())
-                .errors(errors)
-                .screenshotUrl(screenshotUrl)
-                .build();
+                .stepNumber(stepNumber).action(action).target(target).status(status)
+                .timestamp(OffsetDateTime.now()).errors(errors).screenshotUrl(screenshotUrl).build();
     }
 
     private MonkeyConfig parseConfig(String configJson) {
         try {
             return objectMapper.readValue(configJson, MonkeyConfig.class);
         } catch (Exception e) {
-            log.warn("Failed to parse config, using defaults: {}", e.getMessage());
+            log.warn("Failed to parse config: {}", e.getMessage());
             return new MonkeyConfig();
         }
     }
