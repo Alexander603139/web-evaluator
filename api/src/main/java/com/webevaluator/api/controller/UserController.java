@@ -29,7 +29,7 @@ public class UserController {
     public ResponseEntity<List<UserResponse>> getAllUsers() {
         List<UserResponse> users = userRepository.findAll().stream()
                 // .name() превращает Enum в String
-                .map(u -> new UserResponse(u.getId(), u.getUsername(), u.getRole().name(), u.getCreatedAt()))
+                .map(u -> new UserResponse(u.getId(), u.getUsername(), u.getRole().name(), u.getCreatedAt(), u.getComment()))
                 .collect(Collectors.toList());
         return ResponseEntity.ok(users);
     }
@@ -50,7 +50,7 @@ public class UserController {
 
         user = userRepository.save(user);
 
-        return ResponseEntity.ok(new UserResponse(user.getId(), user.getUsername(), user.getRole().name(), user.getCreatedAt()));
+        return ResponseEntity.ok(new UserResponse(user.getId(), user.getUsername(), user.getRole().name(), user.getCreatedAt(), user.getComment()));
     }
 
     @DeleteMapping("/{id}")
@@ -67,5 +67,13 @@ public class UserController {
         private String role;
     }
 
-    public record UserResponse(UUID id, String username, String role, OffsetDateTime createdAt) {}
+    @PatchMapping("/{id}/comment")
+    public ResponseEntity<Void> updateComment(@PathVariable UUID id, @RequestBody java.util.Map<String, String> body) {
+        User user = userRepository.findById(id).orElseThrow(() -> new RuntimeException("User not found"));
+        user.setComment(body.get("comment"));
+        userRepository.save(user);
+        return ResponseEntity.ok().build();
+    }
+
+    public record UserResponse(UUID id, String username, String role, OffsetDateTime createdAt, String comment) {}
 }

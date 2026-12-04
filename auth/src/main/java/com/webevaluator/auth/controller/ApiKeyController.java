@@ -8,6 +8,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map; // <--- ДОБАВИТЬ ИМПОРТ
 import java.util.UUID;
 
 @RestController
@@ -31,5 +32,13 @@ public class ApiKeyController {
     public ResponseEntity<Void> revokeKey(@PathVariable UUID id, Authentication authentication) {
         apiKeyService.revokeApiKey(id, authentication.getName());
         return ResponseEntity.noContent().build();
+    }
+
+    // --- НОВЫЙ ЭНДПОИНТ ДЛЯ КОММЕНТАРИЕВ ---
+    @PatchMapping("/{id}/comment")
+    public ResponseEntity<Void> updateComment(@PathVariable UUID id, @RequestBody Map<String, String> body) {
+        // Вызываем метод из сервиса, который мы создали в Шаге 2
+        apiKeyService.updateComment(id, body.get("comment"));
+        return ResponseEntity.ok().build();
     }
 }

@@ -60,6 +60,7 @@ public class ApiKeyService {
                         .name(k.getName())
                         .permissions(k.getPermissions())
                         .lastUsedAt(k.getLastUsedAt())
+                        .comment(k.getComment()) // <--- ДОБАВИТЬ ЭТУ СТРОКУ
                         .build())
                 .collect(Collectors.toList());
     }
@@ -86,6 +87,14 @@ public class ApiKeyService {
                     return apiKey.getUser();
                 })
                 .orElse(null);
+    }
+
+    @Transactional
+    public void updateComment(UUID id, String comment) {
+        ApiKey key = apiKeyRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("API Key not found"));
+        key.setComment(comment);
+        apiKeyRepository.save(key);
     }
 
     private String generateRandomHex(int length) {

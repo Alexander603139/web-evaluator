@@ -14,4 +14,5 @@ public class ApiKeyResponse {
     private String apiKey; // Возвращается ТОЛЬКО при создании
     private String permissions;
     private OffsetDateTime lastUsedAt;
+    private String comment;
 }

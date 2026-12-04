@@ -25,6 +25,7 @@ public class JobResponse {
     private String requestParams; // JSON-конфиг
     private String comment;
     private boolean isSaved;
+    private Long seed;
 
     @Data
     @Builder

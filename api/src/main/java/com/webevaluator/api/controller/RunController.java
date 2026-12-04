@@ -131,6 +131,7 @@ public class RunController {
                             .requestParams(job.getRequestParams()) // <--- ДОБАВИЛИ
                             .comment(job.getComment())             // <--- ДОБАВИЛИ
                             .isSaved(isSaved)                      // <--- ДОБАВИЛИ
+                            .seed(job.getSeed())
                             .build();
                 })
                 .toList();

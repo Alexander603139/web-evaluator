@@ -138,36 +138,26 @@
             method: 'POST',
             body: JSON.stringify(payload),
         }),
-
-        // API keys
-        listApiKeys: () => apiFetch('/api/v1/api-keys'),
-        createApiKey: (name) => apiFetch(`/api/v1/api-keys?name=${encodeURIComponent(name)}`, {
-            method: 'POST',
-        }),
-        deleteApiKey: (id) => apiFetch(`/api/v1/api-keys/${encodeURIComponent(id)}`, {
-            method: 'DELETE',
-        }),
-
-        // Runs (new features)
         updateJobComment: (id, comment) => apiFetch(`/api/v1/runs/${id}/comment`, {
-            method: 'PATCH',
-            body: JSON.stringify({ comment })
+            method: 'PATCH', body: JSON.stringify({ comment })
         }),
-        toggleJobSave: (id) => apiFetch(`/api/v1/runs/${id}/save`, {
-            method: 'POST'
-        }),
-        deleteRun: (id) => apiFetch(`/api/v1/runs/${id}`, {
-            method: 'DELETE'
-        }),
+        toggleJobSave: (id) => apiFetch(`/api/v1/runs/${id}/save`, { method: 'POST' }),
+        deleteRun: (id) => apiFetch(`/api/v1/runs/${id}`, { method: 'DELETE' }),
 
         // Users (Admin only)
         listUsers: () => apiFetch('/api/v1/users'),
-        createUser: (data) => apiFetch('/api/v1/users', {
-            method: 'POST',
-            body: JSON.stringify(data),
+        createUser: (data) => apiFetch('/api/v1/users', { method: 'POST', body: JSON.stringify(data) }),
+        deleteUser: (id) => apiFetch(`/api/v1/users/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+        updateUserComment: (id, comment) => apiFetch(`/api/v1/users/${id}/comment`, {
+            method: 'PATCH', body: JSON.stringify({ comment })
         }),
-        deleteUser: (id) => apiFetch(`/api/v1/users/${encodeURIComponent(id)}`, {
-            method: 'DELETE',
+
+        // API keys
+        listApiKeys: () => apiFetch('/api/v1/api-keys'),
+        createApiKey: (name) => apiFetch(`/api/v1/api-keys?name=${encodeURIComponent(name)}`, { method: 'POST' }),
+        deleteApiKey: (id) => apiFetch(`/api/v1/api-keys/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+        updateApiKeyComment: (id, comment) => apiFetch(`/api/v1/api-keys/${id}/comment`, {
+            method: 'PATCH', body: JSON.stringify({ comment })
         }),
     };
 
