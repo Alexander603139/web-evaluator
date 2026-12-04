@@ -123,14 +123,14 @@
 
     // ---------- Table Event Binding ----------
     function bindTableEvents(wrap) {
-        // Чекбоксы
+        // Чекбоксы и комментарии
         wrap.addEventListener('change', async (e) => {
             if (e.target.classList.contains('job-checkbox')) {
                 const checked = document.querySelectorAll('.job-checkbox:checked').length;
                 document.getElementById('btn-delete-selected').style.display = checked > 0 ? 'inline-flex' : 'none';
             }
 
-            // Сохранение комментария по потере фокуса
+            // Сохранение комментария по потере фокуса (клик вне поля)
             if (e.target.classList.contains('comment-input')) {
                 const id = e.target.getAttribute('data-id');
                 const val = e.target.value;
@@ -147,14 +147,22 @@
         wrap.addEventListener('click', async (e) => {
             const btn = e.target.closest('.save-btn');
             if (!btn) return;
+
             const id = btn.getAttribute('data-id');
             btn.disabled = true;
+            btn.style.opacity = '0.5'; // Визуальный отклик, что идет запрос
+
             try {
                 await window.wev.api.toggleJobSave(id);
                 loadRuns(); // Перезагружаем список, чтобы обновить цвет и подсветку
             } catch (err) {
-                window.wev.showMessage('#message', err.message, 'error');
-                btn.disabled = false;
+                window.wev.showMessage('#message', err.message || 'Ошибка сохранения', 'error');
+            } finally {
+                // Если таблица не перерисовалась (ошибка), возвращаем кнопку в строй
+                if (document.body.contains(btn)) {
+                    btn.disabled = false;
+                    btn.style.opacity = '1';
+                }
             }
         });
     }

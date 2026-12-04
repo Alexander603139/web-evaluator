@@ -51,6 +51,18 @@
         badge.className = 'badge ' + statusClass(data.status);
         badge.textContent = data.status;
 
+        // 2. Конфигурация
+        if (data.requestParams) {
+            document.getElementById('config-block').style.display = 'block';
+            try {
+                // Красиво форматируем JSON перед вставкой
+                const parsed = JSON.parse(data.requestParams);
+                document.getElementById('job-config-pre').textContent = JSON.stringify(parsed, null, 2);
+            } catch(e) {
+                document.getElementById('job-config-pre').textContent = data.requestParams;
+            }
+        }
+
         // 2. Артефакты
         if (data.report && data.report.artifacts && data.report.artifacts.htmlReport) {
             const link = document.getElementById('html-report-link');

@@ -33,7 +33,9 @@
         <form id="run-form">
             <div class="form-group">
                 <label for="url">Целевой URL (только HTTPS)</label>
-                <input class="input" type="url" id="url" placeholder="https://example.com" required style="color: var(--text-muted);">
+                <input class="input" type="url" id="url" placeholder="https://example.com" required
+                       autocomplete="off"
+                       style="color: var(--text-muted);">
                 <div class="hint">Бэкенд проверяет схему (только https) и блокирует приватные IP-адреса.</div>
             </div>
 
@@ -61,8 +63,20 @@
                   "blacklistSelectors": ["#logout", ".btn-delete"],
                   "stopOnFailure": false
                 }</textarea>
-                <div class="hint">
-                    <b>seed</b> (null для авто-генерации), <b>totalActions</b>, <b>throttleMs</b> (пауза в мс), веса действий (в сумме 100), <b>stayOnDomain</b> (не уходить с домена), <b>blacklistSelectors</b> (игнорируемые CSS-селекторы), <b>stopOnFailure</b> (остановиться при первой ошибке).
+                <div class="hint" style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px;">
+                    <span title="Зерно генерации (null - авто)"
+                          style="border-bottom: 1px dashed var(--text-muted); cursor:help;">seed</span>
+                    <span title="Количество действий">totalActions</span>
+                    <span title="Максимальное время выполнения в секундах">maxDurationSeconds</span>
+                    <span title="Пауза между действиями (мс)">throttleMs</span>
+                    <span title="Вес кликов (в сумме 100)">clickWeight</span>
+                    <span title="Вес ввода текста">typeWeight</span>
+                    <span title="Вес скроллов и свайпов">scrollWeight</span>
+                    <span title="Вес нажатий клавиш">keyboardWeight</span>
+                    <span title="Вес навигации (назад/обновить)">navigationWeight</span>
+                    <span title="Не уходить с домена">stayOnDomain</span>
+                    <span title="Игнорируемые CSS-селекторы">blacklistSelectors</span>
+                    <span title="Остановиться при первой ошибке">stopOnFailure</span>
                 </div>
             </div>
 
@@ -73,7 +87,8 @@
                 </label>
             </div>
 
-            <div id="cred-fields" style="display: none; background: var(--bg-alt); padding: 16px; border-radius: var(--radius-sm); margin-bottom: 24px;">
+            <div id="cred-fields"
+                 style="display: none; background: var(--bg-alt); padding: 16px; border-radius: var(--radius-sm); margin-bottom: 24px;">
                 <div class="form-group">
                     <label for="cred-type">Тип авторизации</label>
                     <select class="select" id="cred-type">

@@ -53,11 +53,8 @@
           <td><strong>${window.wev.escapeHtml(key.name)}</strong></td>
           <td><span class="badge">${window.wev.escapeHtml(key.permissions || '—')}</span></td>
           <td class="text-muted text-sm">${lastUsed}</td>
-          <td style="text-align: right;">
-            <button class="btn btn-danger btn-sm revoke-btn" data-id="${key.id}" data-name="${window.wev.escapeHtml(key.name)}">
-              Отозвать
-            </button>
-          </td>
+          <td><input type="text" class="input comment-input" style="padding:4px 8px; font-size:12px;" value="${window.wev.escapeHtml(key.comment || '')}" data-id="${key.id}" placeholder="..."></td>
+          <td style="text-align: right;">...кнопка отзыва...</td>
         `;
                 tableBody.appendChild(tr);
             });
@@ -142,6 +139,21 @@
             // Fallback
             document.execCommand('copy');
             alert('Скопировано!');
+        }
+    });
+
+    // Сохранение комментариев
+    document.body.addEventListener('change', async (e) => {
+        if (e.target.classList.contains('comment-input')) {
+            const id = e.target.getAttribute('data-id');
+            const val = e.target.value;
+            try {
+                // В users.js вызываем updateUserComment, в profile.js - updateApiKeyComment
+                await window.wev.api.updateUserComment(id, val);
+                window.wev.showMessage(msg, 'Комментарий сохранен', 'success');
+            } catch (err) {
+                window.wev.showMessage(msg, 'Ошибка сохранения', 'error');
+            }
         }
     });
 

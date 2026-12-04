@@ -79,8 +79,10 @@
         let scenarioConfig = '{}';
         if (configText) {
             try {
-                JSON.parse(configText);
-                scenarioConfig = configText; // Бэкенд ждет строку с JSON
+                // Убираем запятые перед закрывающей скобкой
+                let cleanConfig = configText.replace(/,\s*}/g, '}');
+                JSON.parse(cleanConfig);
+                scenarioConfig = cleanConfig; // Бэкенд ждет строку с JSON
             } catch (err) {
                 return window.wev.showMessage(msg, 'Некорректный JSON в конфигурации: ' + err.message, 'error');
             }

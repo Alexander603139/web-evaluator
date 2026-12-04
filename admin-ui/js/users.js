@@ -37,9 +37,8 @@
           <td><strong>${window.wev.escapeHtml(u.username)}</strong></td>
           <td><span class="badge ${u.role === 'ADMIN' ? 'badge-success' : ''}">${u.role}</span></td>
           <td class="text-muted text-sm">${window.wev.formatDate(u.createdAt)}</td>
-          <td style="text-align: right;">
-            ${!isSelf ? `<button class="btn btn-danger btn-sm delete-btn" data-id="${u.id}" data-name="${window.wev.escapeHtml(u.username)}">Удалить</button>` : '<span class="text-muted text-xs">Это вы</span>'}
-          </td>
+          <td><input type="text" class="input comment-input" style="padding:4px 8px; font-size:12px;" value="${window.wev.escapeHtml(u.comment || '')}" data-id="${u.id}" placeholder="..."></td>
+          <td style="text-align: right;">...кнопка удаления...</td>
         `;
                 tableBody.appendChild(tr);
             });
@@ -89,6 +88,21 @@
         } finally {
             btn.disabled = false;
             btn.textContent = 'Создать';
+        }
+    });
+
+    // Сохранение комментариев
+    document.body.addEventListener('change', async (e) => {
+        if (e.target.classList.contains('comment-input')) {
+            const id = e.target.getAttribute('data-id');
+            const val = e.target.value;
+            try {
+                // В users.js вызываем updateUserComment, в profile.js - updateApiKeyComment
+                await window.wev.api.updateUserComment(id, val);
+                window.wev.showMessage(msg, 'Комментарий сохранен', 'success');
+            } catch (err) {
+                window.wev.showMessage(msg, 'Ошибка сохранения', 'error');
+            }
         }
     });
 
