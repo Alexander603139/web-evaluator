@@ -148,6 +148,18 @@
             method: 'DELETE',
         }),
 
+        // Runs (new features)
+        updateJobComment: (id, comment) => apiFetch(`/api/v1/runs/${id}/comment`, {
+            method: 'PATCH',
+            body: JSON.stringify({ comment })
+        }),
+        toggleJobSave: (id) => apiFetch(`/api/v1/runs/${id}/save`, {
+            method: 'POST'
+        }),
+        deleteRun: (id) => apiFetch(`/api/v1/runs/${id}`, {
+            method: 'DELETE'
+        }),
+
         // Users (Admin only)
         listUsers: () => apiFetch('/api/v1/users'),
         createUser: (data) => apiFetch('/api/v1/users', {
