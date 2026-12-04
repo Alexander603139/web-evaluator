@@ -69,6 +69,7 @@ public class JobWorker {
 
             job.setStatus(result.isGoalAchieved() ? JobStatus.SUCCESS : JobStatus.FAILED);
             job.setFinishedAt(OffsetDateTime.now());
+            job.setSeed(result.getSeed());
             jobRepository.save(job);
             log.info("Job {} completed with status {}", job.getId(), job.getStatus());
 

@@ -62,39 +62,43 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
 
                 MonkeyScenarioStep step = performAction(playwright, random, i, config, context.getJobId(), context.getArtifactUploader());
 
-                // --- НАЧАЛО ФАЗЫ 4: Строгая проверка границ домена ---
+                // --- НАЧАЛО ИСПРАВЛЕННОЙ ФАЗЫ 4 ---
                 if (config.isStayOnDomain()) {
                     String currentUrl = playwright.getCurrentUrl();
-                    try {
-                        String currentHost = new URI(currentUrl).getHost();
 
-                        // Проверяем точное совпадение (с учетом www.)
-                        boolean isSameDomain = currentHost != null && (
-                                currentHost.equals(allowedDomain) ||
-                                        currentHost.equals("www." + allowedDomain) ||
-                                        allowedDomain.equals("www." + currentHost)
-                        );
+                    // Если мы на странице ошибки (chrome-error://) или about:blank, принудительно возвращаемся на стартовый URL
+                    if (currentUrl == null || !currentUrl.startsWith("http")) {
+                        log.warn("Browser is on an error/blank page ({}). Forcing navigate back to target.", currentUrl);
+                        playwright.navigate(context.getTargetUrl());
+                        playwright.waitForLoadState("domcontentloaded");
 
-                        if (!isSameDomain) {
-                            log.info("Went out of domain ({} -> {}). Going back.", allowedDomain, currentHost);
-                            playwright.goBack();
-                            playwright.waitForLoadState("domcontentloaded");
+                        List<String> outOfBoundsErrors = new ArrayList<>(step.getErrors());
+                        outOfBoundsErrors.add("Browser lost domain (error page). Returned to " + allowedDomain);
+                        step = step.toBuilder().status("skipped").errors(outOfBoundsErrors).build();
+                    } else {
+                        try {
+                            String currentHost = new URI(currentUrl).getHost();
+                            boolean isSameDomain = currentHost != null && (
+                                    currentHost.equals(allowedDomain) ||
+                                            currentHost.equals("www." + allowedDomain) ||
+                                            allowedDomain.equals("www." + currentHost)
+                            );
 
-                            // Помечаем шаг как skipped, так как он привел к выходу за границы
-                            List<String> outOfBoundsErrors = new ArrayList<>(step.getErrors());
-                            outOfBoundsErrors.add("Out of domain bounds. Redirected back to " + allowedDomain);
+                            if (!isSameDomain) {
+                                log.info("Went out of domain ({} -> {}). Going back.", allowedDomain, currentHost);
+                                playwright.goBack();
+                                playwright.waitForLoadState("domcontentloaded");
 
-                            // Пересобираем шаг с новым статусом
-                            step = step.toBuilder()
-                                    .status("skipped")
-                                    .errors(outOfBoundsErrors)
-                                    .build();
+                                List<String> outOfBoundsErrors = new ArrayList<>(step.getErrors());
+                                outOfBoundsErrors.add("Out of domain bounds. Redirected back to " + allowedDomain);
+                                step = step.toBuilder().status("skipped").errors(outOfBoundsErrors).build();
+                            }
+                        } catch (Exception e) {
+                            log.warn("Failed to parse URL: {}", currentUrl);
                         }
-                    } catch (Exception e) {
-                        log.warn("Failed to parse URL: {}", currentUrl);
                     }
                 }
-                // --- КОНЕЦ ФАЗЫ 4 ---
+                // --- КОНЕЦ ИСПРАВЛЕННОЙ ФАЗЫ 4 ---
 
                 steps.add(step); // ВАЖНО: добавляем шаг в список ТОЛЬКО ПОСЛЕ проверки домена
 
