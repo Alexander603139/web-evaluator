@@ -70,6 +70,9 @@ public class Job {
     @Column(columnDefinition = "TEXT")
     private String comment;
 
+    @Column(name = "seed")
+    private Long seed;
+
     @PrePersist void onCreate() {
         createdAt = OffsetDateTime.now();
         if (status == null) status = JobStatus.PENDING;

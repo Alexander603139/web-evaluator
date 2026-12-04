@@ -19,8 +19,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
+import com.webevaluator.core.repository.SavedJobRepository;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -31,6 +33,7 @@ import java.util.UUID;
 public class RunController {
 
     private final JobService jobService;
+    private final SavedJobRepository savedJobRepository;
     private final ReportService reportService;
     private final ObjectMapper objectMapper;
     private final UrlSecurityPolicy securityPolicy;
@@ -69,11 +72,12 @@ public class RunController {
 
     @GetMapping("/{jobId}")
     public ResponseEntity<JobResponse> getRun(@PathVariable("jobId") UUID jobId) {
-        // <--- ПЕРЕДАЕМ ПОЛЬЗОВАТЕЛЯ В СЕРВИС
         Optional<Job> jobOpt = jobService.getJob(jobId, getCurrentUser());
         if (jobOpt.isEmpty()) return ResponseEntity.notFound().build();
 
         Job job = jobOpt.get();
+        boolean isSaved = savedJobRepository.findByJobId(job.getId()).isPresent();
+
         JobResponse.JobResponseBuilder builder = JobResponse.builder()
                 .jobId(job.getId())
                 .scenarioType(job.getScenarioType())
@@ -82,12 +86,19 @@ public class RunController {
                 .createdAt(job.getCreatedAt())
                 .startedAt(job.getStartedAt())
                 .finishedAt(job.getFinishedAt())
-                .error(job.getError());
+                .error(job.getError())
+                .requestParams(job.getRequestParams()) // <--- ДОБАВИЛИ
+                .comment(job.getComment())             // <--- ДОБАВИЛИ
+                .isSaved(isSaved);                     // <--- ДОБАВИЛИ
 
         reportService.getReport(jobId).ifPresent(report -> {
             try {
                 JobResponse.Summary summary = objectMapper.readValue(
                         report.getSummary(), JobResponse.Summary.class);
+
+                // Явно прокидываем seed из базы, чтобы он точно был в отчете
+                summary.setSeed(job.getSeed()); // <--- ДОБАВИЛИ
+
                 List<JobResponse.Step> steps = objectMapper.readValue(
                         report.getSteps(), new TypeReference<>() {});
                 builder.report(JobResponse.ReportData.builder()
@@ -104,25 +115,43 @@ public class RunController {
     public ResponseEntity<List<JobResponse>> listRuns() {
         List<JobResponse> responses = jobService.listAll(getCurrentUser()).stream()
                 .map(job -> {
-                    // Создаем билдер и сразу заполняем его данными
-                    JobResponse.JobResponseBuilder builder = JobResponse.builder()
+                    // Проверяем, есть ли задача в избранном
+                    boolean isSaved = savedJobRepository.findByJobId(job.getId()).isPresent();
+
+                    return JobResponse.builder()
                             .jobId(job.getId())
                             .scenarioType(job.getScenarioType())
                             .status(job.getStatus())
                             .targetUrl(job.getTargetUrl())
                             .createdAt(job.getCreatedAt())
-                            .startedAt(job.getStartedAt())   // <--- ПЕРЕДАЕМ НАПРЯМУЮ
-                            .finishedAt(job.getFinishedAt()) // <--- ПЕРЕДАЕМ НАПРЯМУЮ
-                            .error(job.getError());
-
-                    // Если у задачи есть пользователь, добавляем его имя
-                    if (job.getUser() != null) {
-                        builder.username(job.getUser().getUsername());
-                    }
-
-                    return builder.build();
+                            .startedAt(job.getStartedAt())
+                            .finishedAt(job.getFinishedAt())
+                            .error(job.getError())
+                            .username(job.getUser() != null ? job.getUser().getUsername() : null)
+                            .requestParams(job.getRequestParams()) // <--- ДОБАВИЛИ
+                            .comment(job.getComment())             // <--- ДОБАВИЛИ
+                            .isSaved(isSaved)                      // <--- ДОБАВИЛИ
+                            .build();
                 })
                 .toList();
         return ResponseEntity.ok(responses);
+    }
+
+    @PatchMapping("/{jobId}/comment")
+    public ResponseEntity<Void> updateComment(@PathVariable UUID jobId, @RequestBody Map<String, String> body) {
+        jobService.updateJobComment(jobId, body.get("comment"));
+        return ResponseEntity.ok().build();
+    }
+
+    @PostMapping("/{jobId}/save")
+    public ResponseEntity<Void> toggleSave(@PathVariable UUID jobId) {
+        jobService.toggleSavedJob(jobId);
+        return ResponseEntity.ok().build();
+    }
+
+    @DeleteMapping("/{jobId}")
+    public ResponseEntity<Void> deleteRun(@PathVariable UUID jobId) {
+        jobService.deleteJob(jobId);
+        return ResponseEntity.noContent().build();
     }
 }
