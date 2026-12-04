@@ -133,11 +133,12 @@ app:
 
 Миграции находятся в `app/src/main/resources/db/migration/`:
 
-| Файл                             | Описание                                      |
-|----------------------------------|-----------------------------------------------|
-| `V1__init.sql`                   | начальная схема БД (фундамент для последующих таблиц) |
-| `V2__domain_tables.sql`          | таблицы доменной модели                       |
-| `V3__make_user_id_nullable.sql`  | последующие правки схемы                      |
+| Файл                             | Описание                                                                 |
+|----------------------------------|--------------------------------------------------------------------------|
+| `V1__init.sql`                   | пустой файл-заглушка                                                     |
+| `V2__domain_tables.sql`          | таблицы доменной модели: users, api_keys, credentials, scenarios, jobs, reports |
+| `V3__make_user_id_nullable.sql`  | изменение `user_id` в jobs на nullable                                   |
+| `V4__auth_enhancements.sql`      | добавление `is_active`/`permissions` в api_keys, таблица refresh_tokens  |
 
 Flyway автоматически применяет миграции при старте приложения и отслеживает их в таблице `flyway_schema_history`.
 

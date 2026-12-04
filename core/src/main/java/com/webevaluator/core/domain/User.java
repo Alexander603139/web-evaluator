@@ -35,6 +35,9 @@ public class User {
     @Column(name = "updated_at", nullable = false)
     private OffsetDateTime updatedAt;
 
+    @Column(columnDefinition = "TEXT")
+    private String comment;
+
     @PrePersist
     void onCreate() {
         createdAt = OffsetDateTime.now();

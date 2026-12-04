@@ -22,6 +22,9 @@ public class JobResponse {
     private String error;
     private ReportData report;
     private String username;
+    private String requestParams; // JSON-конфиг
+    private String comment;
+    private boolean isSaved;
 
     @Data
     @Builder
@@ -37,6 +40,7 @@ public class JobResponse {
         private int errorCount;
         private boolean goalAchieved;
         private Long seed;
+        private String configUsed; // Для отображения "оригинального" конфига
     }
 
     @Data

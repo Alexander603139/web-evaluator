@@ -7,8 +7,6 @@ import org.hibernate.type.SqlTypes;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 import com.webevaluator.credentials.Credential;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "jobs")
@@ -40,10 +38,6 @@ public class Job {
     @Column(name = "request_params", nullable = false, columnDefinition = "jsonb")
     private String requestParams;
 
-//    @ManyToOne(fetch = FetchType.LAZY)
-//    @JoinColumn(name = "credential_id")
-//    private Credential credential;
-
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "credential_data", columnDefinition = "jsonb")
     private Credential credential;
@@ -72,6 +66,9 @@ public class Job {
 
     @Column(name = "finished_at")
     private OffsetDateTime finishedAt;
+
+    @Column(columnDefinition = "TEXT")
+    private String comment;
 
     @PrePersist void onCreate() {
         createdAt = OffsetDateTime.now();

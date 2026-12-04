@@ -11,7 +11,7 @@
     <div class="header__brand">web-evaluator</div>
     <nav class="header__nav">
         <a href="dashboard.html">Задачи</a>
-        <a href="run.html" class="active">Запустить</a>
+        <a href="run.html" class="active">Тест</a>
         <a href="profile.html">Профиль</a>
         <a href="users.html">Пользователи</a>
     </nav>
@@ -33,7 +33,7 @@
         <form id="run-form">
             <div class="form-group">
                 <label for="url">Целевой URL (только HTTPS)</label>
-                <input class="input" type="url" id="url" placeholder="https://example.com" required>
+                <input class="input" type="url" id="url" placeholder="https://example.com" required style="color: var(--text-muted);">
                 <div class="hint">Бэкенд проверяет схему (только https) и блокирует приватные IP-адреса.</div>
             </div>
 

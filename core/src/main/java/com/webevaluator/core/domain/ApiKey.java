@@ -35,4 +35,7 @@ public class ApiKey {
     @Column(length = 255)
     @Builder.Default
     private String permissions = "READ,WRITE"; // Улучшение 3: метаданные
+
+    @Column(columnDefinition = "TEXT")
+    private String comment;
 }

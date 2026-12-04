@@ -44,24 +44,15 @@
     const scenarioConfigTextarea = document.getElementById('scenarioConfig');
 
     const defaults = {
-        MONKEY: `{
-                  "seed": null,
-                  "totalActions": 50,
-                  "maxDurationSeconds": 60,
-                  "throttleMs": 200,
-                  "clickWeight": 40,
-                  "typeWeight": 15,
-                  "scrollWeight": 25,
-                  "keyboardWeight": 10,
-                  "navigationWeight": 10,
-                  "stayOnDomain": true,
-                  "blacklistSelectors": ["#logout", ".btn-delete"],
-                  "stopOnFailure": false
-                }`,
-        EXPLORATORY: `{
-                  "maxPages": 10,
-                  "stayOnDomain": true
-                }`
+        MONKEY: JSON.stringify({
+            seed: null, totalActions: 50, maxDurationSeconds: 60, throttleMs: 200,
+            clickWeight: 40, typeWeight: 15, scrollWeight: 25, keyboardWeight: 10,
+            navigationWeight: 10, stayOnDomain: true,
+            blacklistSelectors: ["#logout", ".btn-delete"], stopOnFailure: false
+        }, null, 2),
+        EXPLORATORY: JSON.stringify({
+            maxPages: 10, stayOnDomain: true
+        }, null, 2)
     };
 
     scenarioTypeSelect.addEventListener('change', (e) => {
