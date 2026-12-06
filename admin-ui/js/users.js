@@ -37,8 +37,10 @@
           <td><strong>${window.wev.escapeHtml(u.username)}</strong></td>
           <td><span class="badge ${u.role === 'ADMIN' ? 'badge-success' : ''}">${u.role}</span></td>
           <td class="text-muted text-sm">${window.wev.formatDate(u.createdAt)}</td>
-          <td><input type="text" class="input comment-input" style="padding:4px 8px; font-size:12px;" value="${window.wev.escapeHtml(u.comment || '')}" data-id="${u.id}" placeholder="..."></td>
-          <td style="text-align: right;">...кнопка удаления...</td>
+          <td><input type="text" class="input comment-input" style="padding:4px 8px; font-size:12px; width:100%;" value="${window.wev.escapeHtml(u.comment || '')}" data-id="${u.id}" placeholder="..."></td>
+          <td style="text-align: right;">
+            ${!isSelf ? `<button class="btn btn-danger btn-sm delete-btn" data-id="${u.id}" data-name="${window.wev.escapeHtml(u.username)}">Удалить</button>` : '<span class="text-muted text-xs">Это вы</span>'}
+          </td>
         `;
                 tableBody.appendChild(tr);
             });
