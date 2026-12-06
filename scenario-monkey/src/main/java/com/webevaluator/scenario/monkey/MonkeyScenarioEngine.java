@@ -40,6 +40,9 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
 
         List<ScenarioStep> steps = new ArrayList<>();
 
+        // Список для защиты от зацикливания (храним последние 5 целей)
+        List<String> recentTargets = new ArrayList<>();
+
         long actualSeed = (config.getSeed() != null) ? config.getSeed() : new Random().nextLong();
         Random random = new Random(actualSeed);
         log.info("Monkey started with seed: {} (throttle: {}ms)", actualSeed, config.getThrottleMs());
@@ -64,7 +67,7 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
                     break;
                 }
 
-                MonkeyScenarioStep step = performAction(playwright, random, i, config, context.getJobId(), context.getArtifactUploader());
+                MonkeyScenarioStep step = performAction(playwright, random, i, config, context.getJobId(), context.getArtifactUploader(), recentTargets);
 
                 // --- НАЧАЛО ИСПРАВЛЕННОЙ ФАЗЫ 4 ---
                 if (config.isStayOnDomain()) {
@@ -117,7 +120,8 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
                 }
             }
 
-            int errorCount = steps.stream().filter(s -> !s.getErrors().isEmpty()).mapToInt(s -> s.getErrors().size()).sum();
+            // Считаем ошибкой только шаги со статусом failed
+            int errorCount = (int) steps.stream().filter(s -> "failed".equals(s.getStatus())).count();
 
             return ScenarioResult.builder()
                     .totalSteps(steps.size())
@@ -139,7 +143,7 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
         }
     }
 
-    private MonkeyScenarioStep performAction(PlaywrightActions playwright, Random random, int stepNumber, MonkeyConfig config, UUID jobId, ArtifactUploader uploader) {
+    private MonkeyScenarioStep performAction(PlaywrightActions playwright, Random random, int stepNumber, MonkeyConfig config, UUID jobId, ArtifactUploader uploader, List<String> recentTargets) {
         List<String> errors = new ArrayList<>();
         String action = "unknown";
         String target = "";
@@ -155,28 +159,38 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
 
             if (roll < config.getClickWeight()) {
                 action = "click";
-                // Фильтруем: для клика берем только кнопки и ссылки (исключаем input/textarea)
+                // Фильтруем и исключаем недавние цели
                 List<String> clickables = allElements.stream()
                         .filter(s -> !s.startsWith("input") && !s.startsWith("textarea"))
+                        .filter(s -> !recentTargets.contains(s)) // <--- АНТИ-ПОВТОР
                         .toList();
 
                 if (!clickables.isEmpty()) {
                     target = clickables.get(random.nextInt(clickables.size()));
                     playwright.clickWithForce(target);
+
+                    // Запоминаем цель
+                    recentTargets.add(target);
+                    if (recentTargets.size() > 5) recentTargets.remove(0);
                 } else {
-                    action = "click_skipped_no_elements";
+                    // Если всё отфильтровали или нет элементов — делаем скролл
+                    action = "scroll_drag";
+                    playwright.scroll(0, random.nextInt(500));
                 }
             } else if (roll < config.getClickWeight() + config.getTypeWeight()) {
                 action = "type";
-                // Фильтруем: для ввода берем ТОЛЬКО поля (input/textarea)
                 List<String> inputs = allElements.stream()
                         .filter(s -> s.startsWith("input") || s.startsWith("textarea"))
+                        .filter(s -> !recentTargets.contains(s)) // <--- АНТИ-ПОВТОР
                         .toList();
 
                 if (!inputs.isEmpty()) {
                     target = inputs.get(random.nextInt(inputs.size()));
                     playwright.type(target, playwright.generateRandomText());
                     if (random.nextBoolean()) playwright.pressEnter();
+
+                    recentTargets.add(target);
+                    if (recentTargets.size() > 5) recentTargets.remove(0);
                 } else {
                     action = "type_skipped_no_inputs";
                 }
