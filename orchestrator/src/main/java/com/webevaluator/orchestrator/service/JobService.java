@@ -53,6 +53,8 @@ public class JobService {
                     }
                 }
             }
+        } catch (IllegalArgumentException e) {
+            throw e; // <--- ПРОБРАСЫВАЕМ ОШИБКУ НАВЕРХ, чтобы фронтенд показал её
         } catch (Exception e) {
             log.warn("Could not parse config for seed extraction: {}", e.getMessage());
         }

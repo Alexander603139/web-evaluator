@@ -117,54 +117,6 @@
         '</tr></thead>' +
         '<tbody>' + rows + '</tbody>' +
         '</table></div>';
-
-        bindTableEvents(wrap);
-    }
-
-    // ---------- Table Event Binding ----------
-    function bindTableEvents(wrap) {
-        // Чекбоксы и комментарии
-        wrap.addEventListener('change', async (e) => {
-            if (e.target.classList.contains('job-checkbox')) {
-                const checked = document.querySelectorAll('.job-checkbox:checked').length;
-                document.getElementById('btn-delete-selected').style.display = checked > 0 ? 'inline-flex' : 'none';
-            }
-
-            // Сохранение комментария по потере фокуса (клик вне поля)
-            if (e.target.classList.contains('comment-input')) {
-                const id = e.target.getAttribute('data-id');
-                const val = e.target.value;
-                try {
-                    await window.wev.api.updateJobComment(id, val);
-                    window.wev.showMessage('#message', 'Комментарий сохранен', 'success');
-                } catch (err) {
-                    window.wev.showMessage('#message', 'Ошибка сохранения комментария: ' + err.message, 'error');
-                }
-            }
-        });
-
-        // Кнопка "Сохранить" (звездочка)
-        wrap.addEventListener('click', async (e) => {
-            const btn = e.target.closest('.save-btn');
-            if (!btn) return;
-
-            const id = btn.getAttribute('data-id');
-            btn.disabled = true;
-            btn.style.opacity = '0.5'; // Визуальный отклик, что идет запрос
-
-            try {
-                await window.wev.api.toggleJobSave(id);
-                loadRuns(); // Перезагружаем список, чтобы обновить цвет и подсветку
-            } catch (err) {
-                window.wev.showMessage('#message', err.message || 'Ошибка сохранения', 'error');
-            } finally {
-                // Если таблица не перерисовалась (ошибка), возвращаем кнопку в строй
-                if (document.body.contains(btn)) {
-                    btn.disabled = false;
-                    btn.style.opacity = '1';
-                }
-            }
-        });
     }
 
     // ---------- Data loading / auto-refresh ----------
@@ -204,6 +156,50 @@
             isLoading = false;
         }
     }
+
+    // ============ ГЛОБАЛЬНЫЕ СЛУШАТЕЛИ СОБЫТИЙ (ДЕЛЕГИРОВАНИЕ) ============
+    // Они навешиваются один раз при загрузке страницы и работают для всех перерисованных таблиц.
+
+    document.addEventListener('change', async (e) => {
+        // Чекбоксы
+        if (e.target.classList.contains('job-checkbox')) {
+            const checked = document.querySelectorAll('.job-checkbox:checked').length;
+            document.getElementById('btn-delete-selected').style.display = checked > 0 ? 'inline-flex' : 'none';
+        }
+        // Комментарии
+        if (e.target.classList.contains('comment-input')) {
+            const id = e.target.getAttribute('data-id');
+            const val = e.target.value;
+            try {
+                await window.wev.api.updateJobComment(id, val);
+                window.wev.showMessage('#message', 'Комментарий сохранен', 'success');
+            } catch (err) {
+                window.wev.showMessage('#message', 'Ошибка сохранения комментария: ' + err.message, 'error');
+            }
+        }
+    });
+
+    document.addEventListener('click', async (e) => {
+        // Звездочка "Сохранить"
+        const btn = e.target.closest('.save-btn');
+        if (!btn) return;
+
+        const id = btn.getAttribute('data-id');
+        btn.disabled = true;
+        btn.style.opacity = '0.5';
+
+        try {
+            await window.wev.api.toggleJobSave(id);
+            loadRuns(); // Перезагружаем список
+        } catch (err) {
+            window.wev.showMessage('#message', err.message, 'error');
+        } finally {
+            if (document.body.contains(btn)) {
+                btn.disabled = false;
+                btn.style.opacity = '1';
+            }
+        }
+    });
 
     // ---------- Bulk Actions ----------
     document.getElementById('btn-delete-selected').addEventListener('click', async () => {
