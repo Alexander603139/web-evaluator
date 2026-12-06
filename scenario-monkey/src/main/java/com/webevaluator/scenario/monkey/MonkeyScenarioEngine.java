@@ -55,7 +55,7 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
             allowedDomain = new URI(context.getTargetUrl()).getHost();
             credentialApplier.applyHeaders(playwright, context.getCredential());
             playwright.navigate(context.getTargetUrl());
-            playwright.waitForLoadState("networkidle");
+            playwright.waitForLoadState("domcontentloaded");
 
             if (context.getCredential() != null && context.getCredential().getType() == CredentialType.FORM_LOGIN) {
                 credentialApplier.applyForm(playwright, context.getCredential());

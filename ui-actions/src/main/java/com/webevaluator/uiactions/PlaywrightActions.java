@@ -1,6 +1,7 @@
 package com.webevaluator.uiactions;
 
 import com.microsoft.playwright.*;
+import com.microsoft.playwright.options.WaitUntilState;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import com.microsoft.playwright.options.LoadState;
@@ -18,12 +19,16 @@ public class PlaywrightActions implements AutoCloseable {
 
     private final Playwright playwright;
     private final Browser browser;
-    @Getter private final BrowserContext context;
-    @Getter private final Page page;
+    @Getter
+    private final BrowserContext context;
+    @Getter
+    private final Page page;
     private final Random random = new Random();
 
-    @Getter private final List<PageError> pageErrors = new ArrayList<>();
-    @Getter private final List<NetworkError> networkErrors = new ArrayList<>();
+    @Getter
+    private final List<PageError> pageErrors = new ArrayList<>();
+    @Getter
+    private final List<NetworkError> networkErrors = new ArrayList<>();
 
     public PlaywrightActions() {
         this.playwright = Playwright.create();
@@ -47,24 +52,71 @@ public class PlaywrightActions implements AutoCloseable {
         );
     }
 
-    public void navigate(String url) { page.navigate(url); }
-    public void click(String selector) { page.click(selector); }
-    public void doubleClick(String selector) { page.dblclick(selector); }
-    public void hover(String selector) { page.hover(selector); }
-    public void fill(String selector, String text) { page.fill(selector, text); }
-    public void pressKey(String selector, String key) { page.press(selector, key); }
-    public void dragAndDrop(String sourceSelector, String targetSelector) { page.dragAndDrop(sourceSelector, targetSelector); }
-    public void selectOption(String selector, String value) { page.selectOption(selector, value); }
-    public void check(String selector) { page.check(selector); }
-    public void uncheck(String selector) { page.uncheck(selector); }
-    public String inputValue(String selector) { return page.inputValue(selector); }
-    public String textContent(String selector) { return page.textContent(selector); }
-    public String getTitle() { return page.title(); }
-    public String getCurrentUrl() { return page.url(); }
+    //    public void navigate(String url) { page.navigate(url); }
+    public void navigate(String url) {
+        page.navigate(url, new Page.NavigateOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED));
+    }
+
+    public void click(String selector) {
+        page.click(selector);
+    }
+
+    public void doubleClick(String selector) {
+        page.dblclick(selector);
+    }
+
+    public void hover(String selector) {
+        page.hover(selector);
+    }
+
+    public void fill(String selector, String text) {
+        page.fill(selector, text);
+    }
+
+    public void pressKey(String selector, String key) {
+        page.press(selector, key);
+    }
+
+    public void dragAndDrop(String sourceSelector, String targetSelector) {
+        page.dragAndDrop(sourceSelector, targetSelector);
+    }
+
+    public void selectOption(String selector, String value) {
+        page.selectOption(selector, value);
+    }
+
+    public void check(String selector) {
+        page.check(selector);
+    }
+
+    public void uncheck(String selector) {
+        page.uncheck(selector);
+    }
+
+    public String inputValue(String selector) {
+        return page.inputValue(selector);
+    }
+
+    public String textContent(String selector) {
+        return page.textContent(selector);
+    }
+
+    public String getTitle() {
+        return page.title();
+    }
+
+    public String getCurrentUrl() {
+        return page.url();
+    }
 
     // --- НОВЫЕ МЕТОДЫ ДЛЯ НАВИГАЦИИ И КЛАВИАТУРЫ ---
-    public void goBack() { page.goBack(); }
-    public void reload() { page.reload(); }
+    public void goBack() {
+        page.goBack();
+    }
+
+    public void reload() {
+        page.reload();
+    }
 
     public void pressRandomKey() {
         String[] keys = {"Enter", "Tab", "Escape", "ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"};
@@ -95,7 +147,8 @@ public class PlaywrightActions implements AutoCloseable {
         for (int i = 0; i < links.size(); i++) selectors.add("a[href]" + notSelector + " >> nth=" + i);
 
         List<Locator> inputs = page.locator("input:visible" + notSelector + ", textarea:visible" + notSelector).all();
-        for (int i = 0; i < inputs.size(); i++) selectors.add("input" + notSelector + ", textarea" + notSelector + " >> nth=" + i);
+        for (int i = 0; i < inputs.size(); i++)
+            selectors.add("input" + notSelector + ", textarea" + notSelector + " >> nth=" + i);
 
         List<Locator> roleButtons = page.locator("[role='button']:visible" + notSelector).all();
         for (int i = 0; i < roleButtons.size(); i++) selectors.add("[role='button']" + notSelector + " >> nth=" + i);
@@ -117,10 +170,24 @@ public class PlaywrightActions implements AutoCloseable {
         wait(100);
     }
 
-    public void pressEnter() { page.keyboard().press("Enter"); wait(100); }
-    public void scroll(int deltaX, int deltaY) { page.mouse().wheel(deltaX, deltaY); wait(100); }
-    public void waitForLoadState(LoadState state) { page.waitForLoadState(state); }
-    public void clearErrors() { pageErrors.clear(); networkErrors.clear(); }
+    public void pressEnter() {
+        page.keyboard().press("Enter");
+        wait(100);
+    }
+
+    public void scroll(int deltaX, int deltaY) {
+        page.mouse().wheel(deltaX, deltaY);
+        wait(100);
+    }
+
+    public void waitForLoadState(LoadState state) {
+        page.waitForLoadState(state);
+    }
+
+    public void clearErrors() {
+        pageErrors.clear();
+        networkErrors.clear();
+    }
 
     public String generateRandomText() {
         String chars = "abcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()";
@@ -139,10 +206,16 @@ public class PlaywrightActions implements AutoCloseable {
     }
 
     private void wait(int millis) {
-        try { Thread.sleep(millis); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
-    public void waitForLoadState(String state) { page.waitForLoadState(LoadState.valueOf(state.toUpperCase())); }
+    public void waitForLoadState(String state) {
+        page.waitForLoadState(LoadState.valueOf(state.toUpperCase()));
+    }
 
     public void setExtraHeader(String name, String value) {
         if (context != null) context.setExtraHTTPHeaders(java.util.Map.of(name, value));
@@ -153,8 +226,13 @@ public class PlaywrightActions implements AutoCloseable {
         this.page.setDefaultNavigationTimeout(navigationTimeoutMs);
     }
 
-    public byte[] takeScreenshot(Path path) { return page.screenshot(new Page.ScreenshotOptions().setPath(path)); }
-    public byte[] takeScreenshot() { return page.screenshot(new Page.ScreenshotOptions().setFullPage(true)); }
+    public byte[] takeScreenshot(Path path) {
+        return page.screenshot(new Page.ScreenshotOptions().setPath(path));
+    }
+
+    public byte[] takeScreenshot() {
+        return page.screenshot(new Page.ScreenshotOptions().setFullPage(true));
+    }
 
     @Override
     public void close() {
