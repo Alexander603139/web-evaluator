@@ -152,11 +152,13 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
                 if (!selectors.isEmpty()) {
                     target = selectors.get(random.nextInt(selectors.size()));
                     String elementType = playwright.getElementType(target);
-                    if (elementType.equals("input") || elementType.equals("textarea")) {
-                        playwright.type(target, playwright.generateRandomText());
-                        action = "type";
-                    } else {
+                    if (!elementType.equals("input") && !elementType.equals("textarea")) {
+                        // Если это не поле ввода, то вводить текст нельзя. Делаем клик.
                         playwright.clickWithForce(target);
+                        action = "click";
+                    } else {
+                        playwright.type(target, playwright.generateRandomText());
+                        if (random.nextBoolean()) playwright.pressEnter();
                     }
                 } else {
                     action = "click_skipped_no_elements";
