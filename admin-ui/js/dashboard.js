@@ -180,24 +180,20 @@
     });
 
     document.addEventListener('click', async (e) => {
-        // Звездочка "Сохранить"
         const btn = e.target.closest('.save-btn');
         if (!btn) return;
 
         const id = btn.getAttribute('data-id');
         btn.disabled = true;
-        btn.style.opacity = '0.5';
 
         try {
             await window.wev.api.toggleJobSave(id);
             loadRuns(); // Перезагружаем список
         } catch (err) {
-            window.wev.showMessage('#message', err.message, 'error');
+            // Если бэкенд возвращает ошибку, показываем её
+            window.wev.showMessage('#message', err.message || 'Ошибка сохранения', 'error');
         } finally {
-            if (document.body.contains(btn)) {
-                btn.disabled = false;
-                btn.style.opacity = '1';
-            }
+            if (document.body.contains(btn)) btn.disabled = false;
         }
     });
 

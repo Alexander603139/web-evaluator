@@ -97,7 +97,7 @@ public class RunController {
                         report.getSummary(), JobResponse.Summary.class);
 
                 // Явно прокидываем seed из базы, чтобы он точно был в отчете
-                summary.setSeed(job.getSeed()); // <--- ДОБАВИЛИ
+                summary.setSeed(job.getSeed() != null ? job.getSeed().toString() : null);
 
                 List<JobResponse.Step> steps = objectMapper.readValue(
                         report.getSteps(), new TypeReference<>() {});
@@ -131,7 +131,7 @@ public class RunController {
                             .requestParams(job.getRequestParams()) // <--- ДОБАВИЛИ
                             .comment(job.getComment())             // <--- ДОБАВИЛИ
                             .isSaved(isSaved)                      // <--- ДОБАВИЛИ
-                            .seed(job.getSeed())
+                            .seed(job.getSeed() != null ? job.getSeed().toString() : null)
                             .build();
                 })
                 .toList();

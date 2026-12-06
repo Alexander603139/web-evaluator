@@ -25,7 +25,7 @@ public class JobResponse {
     private String requestParams; // JSON-конфиг
     private String comment;
     private boolean isSaved;
-    private Long seed;
+    private String seed;
 
     @Data
     @Builder
@@ -40,7 +40,7 @@ public class JobResponse {
         private int totalSteps;
         private int errorCount;
         private boolean goalAchieved;
-        private Long seed;
+        private String seed;
         private String configUsed; // Для отображения "оригинального" конфига
     }
 

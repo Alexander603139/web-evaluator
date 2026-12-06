@@ -41,22 +41,23 @@ public class JobService {
             if (rootNode.has("seed") && !rootNode.get("seed").isNull()) {
                 seed = rootNode.get("seed").asLong();
 
-                // МАГИЯ SEED: Если в конфиге ТОЛЬКО seed (или мало полей)
-                if (rootNode.size() <= 2) { // например, seed и что-то еще
+                // Если в конфиге ТОЛЬКО seed (или мало полей)
+                if (rootNode.size() <= 2) {
                     Optional<Job> originalJobOpt = jobRepository.findFirstBySeedOrderByCreatedAtDesc(seed);
                     if (originalJobOpt.isPresent()) {
                         // Берем конфиг из старой задачи
                         finalConfig = originalJobOpt.get().getRequestParams();
                         log.info("Seed magic: restored config from job {}", originalJobOpt.get().getId());
                     } else {
+                        // Если задачи с таким seed нет - падаем с ошибкой 400
                         throw new IllegalArgumentException("Задача с таким seed не найдена. Невозможно восстановить параметры.");
                     }
                 }
             }
         } catch (IllegalArgumentException e) {
-            throw e; // <--- ПРОБРАСЫВАЕМ ОШИБКУ НАВЕРХ, чтобы фронтенд показал её
+            throw e; // Пробрасываем ошибку в контроллер
         } catch (Exception e) {
-            log.warn("Could not parse config for seed extraction: {}", e.getMessage());
+            log.warn("Could not parse config: {}", e.getMessage());
         }
 
         Job job = Job.builder()
@@ -66,12 +67,10 @@ public class JobService {
                 .requestParams(finalConfig)
                 .credential(credential)
                 .user(user)
-                .seed(seed) // Сохраняем seed в колонку
+                .seed(seed)
                 .build();
 
-        Job saved = jobRepository.save(job);
-        log.info("Created job {} with status PENDING for user {}", saved.getId(), user.getUsername());
-        return saved;
+        return jobRepository.save(job);
     }
 
     @Transactional
