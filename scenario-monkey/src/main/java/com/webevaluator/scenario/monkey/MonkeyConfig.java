@@ -2,6 +2,7 @@ package com.webevaluator.scenario.monkey;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Data;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -31,6 +32,7 @@ public class MonkeyConfig {
     // 5. Правила реакции на сбои
     private boolean stopOnFailure = false;
 
-    // 6. Ожидание элементов
-    private int elementTimeoutMs = 3000; // Ждать максимум 3 секунды
+    // 6. Ожидание элементов и навигации
+    private int elementTimeoutMs = 3000;   // Ждать максимум 3 сек для поиска кнопок
+    private int navigationTimeoutMs = 30000;  // Ждать до 30 сек для загрузки страницы
 }

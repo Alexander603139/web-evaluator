@@ -46,7 +46,7 @@
     const defaults = {
         MONKEY: JSON.stringify({
             seed: null, totalActions: 50, maxDurationSeconds: 60, throttleMs: 200,
-            elementTimeoutMs: 3000,
+            elementTimeoutMs: 3000, navigationTimeoutMs: 30000,
             clickWeight: 40, typeWeight: 15, scrollWeight: 25, keyboardWeight: 10,
             navigationWeight: 10, stayOnDomain: true,
             blacklistSelectors: ["#logout", ".btn-delete"], stopOnFailure: false

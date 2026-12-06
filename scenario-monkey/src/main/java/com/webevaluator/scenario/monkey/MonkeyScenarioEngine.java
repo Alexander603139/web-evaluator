@@ -36,7 +36,7 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
         MonkeyConfig config = parseConfig(context.getScenarioConfig());
 
         // Применяем таймаут из конфига
-        playwright.setDefaultTimeout(config.getElementTimeoutMs());
+        playwright.setTimeouts(config.getElementTimeoutMs(), config.getNavigationTimeoutMs());
 
         List<ScenarioStep> steps = new ArrayList<>();
 
