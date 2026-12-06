@@ -148,6 +148,10 @@ public class PlaywrightActions implements AutoCloseable {
         if (context != null) context.setExtraHTTPHeaders(java.util.Map.of(name, value));
     }
 
+    public void setDefaultTimeout(int timeoutMs) {
+        this.page.setDefaultTimeout(timeoutMs);
+    }
+
     public byte[] takeScreenshot(Path path) { return page.screenshot(new Page.ScreenshotOptions().setPath(path)); }
     public byte[] takeScreenshot() { return page.screenshot(new Page.ScreenshotOptions().setFullPage(true)); }
 

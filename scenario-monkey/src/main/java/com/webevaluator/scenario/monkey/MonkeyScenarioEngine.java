@@ -34,6 +34,10 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
     public ScenarioResult execute(ScenarioContext context) {
         PlaywrightActions playwright = new PlaywrightActions();
         MonkeyConfig config = parseConfig(context.getScenarioConfig());
+
+        // Применяем таймаут из конфига
+        playwright.setDefaultTimeout(config.getElementTimeoutMs());
+
         List<ScenarioStep> steps = new ArrayList<>();
 
         long actualSeed = (config.getSeed() != null) ? config.getSeed() : new Random().nextLong();
@@ -146,30 +150,35 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
             int totalWeight = config.getClickWeight() + config.getTypeWeight() + config.getScrollWeight() + config.getKeyboardWeight() + config.getNavigationWeight();
             int roll = random.nextInt(totalWeight);
 
+            // Получаем ВСЕ интерактивные элементы один раз
+            List<String> allElements = playwright.findInteractiveElements(config.getBlacklistSelectors());
+
             if (roll < config.getClickWeight()) {
                 action = "click";
-                List<String> selectors = playwright.findInteractiveElements(config.getBlacklistSelectors());
-                if (!selectors.isEmpty()) {
-                    target = selectors.get(random.nextInt(selectors.size()));
-                    String elementType = playwright.getElementType(target);
-                    if (!elementType.equals("input") && !elementType.equals("textarea")) {
-                        // Если это не поле ввода, то вводить текст нельзя. Делаем клик.
-                        playwright.clickWithForce(target);
-                        action = "click";
-                    } else {
-                        playwright.type(target, playwright.generateRandomText());
-                        if (random.nextBoolean()) playwright.pressEnter();
-                    }
+                // Фильтруем: для клика берем только кнопки и ссылки (исключаем input/textarea)
+                List<String> clickables = allElements.stream()
+                        .filter(s -> !s.startsWith("input") && !s.startsWith("textarea"))
+                        .toList();
+
+                if (!clickables.isEmpty()) {
+                    target = clickables.get(random.nextInt(clickables.size()));
+                    playwright.clickWithForce(target);
                 } else {
                     action = "click_skipped_no_elements";
                 }
             } else if (roll < config.getClickWeight() + config.getTypeWeight()) {
                 action = "type";
-                List<String> selectors = playwright.findInteractiveElements(config.getBlacklistSelectors());
-                if (!selectors.isEmpty()) {
-                    target = selectors.get(random.nextInt(selectors.size()));
+                // Фильтруем: для ввода берем ТОЛЬКО поля (input/textarea)
+                List<String> inputs = allElements.stream()
+                        .filter(s -> s.startsWith("input") || s.startsWith("textarea"))
+                        .toList();
+
+                if (!inputs.isEmpty()) {
+                    target = inputs.get(random.nextInt(inputs.size()));
                     playwright.type(target, playwright.generateRandomText());
                     if (random.nextBoolean()) playwright.pressEnter();
+                } else {
+                    action = "type_skipped_no_inputs";
                 }
             } else if (roll < config.getClickWeight() + config.getTypeWeight() + config.getScrollWeight()) {
                 action = "scroll_drag";

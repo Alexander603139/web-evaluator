@@ -55,6 +55,7 @@
                   "maxDurationSeconds": 60,
                   "throttleMs": 200,
                   "clickWeight": 40,
+                  "elementTimeoutMs": 3000,
                   "typeWeight": 15,
                   "scrollWeight": 25,
                   "keyboardWeight": 10,
@@ -63,20 +64,20 @@
                   "blacklistSelectors": ["#logout", ".btn-delete"],
                   "stopOnFailure": false
                 }</textarea>
-                <div class="hint" style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px;">
-                    <span title="Зерно генерации (null - авто)"
-                          style="border-bottom: 1px dashed var(--text-muted); cursor:help;">seed</span>
-                    <span title="Количество действий">totalActions</span>
-                    <span title="Максимальное время выполнения в секундах">maxDurationSeconds</span>
-                    <span title="Пауза между действиями (мс)">throttleMs</span>
-                    <span title="Вес кликов (в сумме 100)">clickWeight</span>
-                    <span title="Вес ввода текста">typeWeight</span>
-                    <span title="Вес скроллов и свайпов">scrollWeight</span>
-                    <span title="Вес нажатий клавиш">keyboardWeight</span>
-                    <span title="Вес навигации (назад/обновить)">navigationWeight</span>
-                    <span title="Не уходить с домена">stayOnDomain</span>
-                    <span title="Игнорируемые CSS-селекторы">blacklistSelectors</span>
-                    <span title="Остановиться при первой ошибке">stopOnFailure</span>
+                <div class="hint" style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; align-items: center;">
+                    <span title="Зерно генерации (null - авто)" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">seed</span>
+                    <span title="Максимальное количество действий" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">totalActions</span>
+                    <span title="Максимальное время выполнения (сек)" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">maxDurationSeconds</span>
+                    <span title="Пауза между действиями (мс)" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">throttleMs</span>
+                    <span title="Время ожидания элемента на странице (мс)" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">elementTimeoutMs</span>
+                    <span title="Вес кликов (в сумме 100)" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">clickWeight</span>
+                    <span title="Вес ввода текста" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">typeWeight</span>
+                    <span title="Вес скроллов и свайпов" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">scrollWeight</span>
+                    <span title="Вес нажатий клавиш" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">keyboardWeight</span>
+                    <span title="Вес навигации (назад/обновить)" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">navigationWeight</span>
+                    <span title="Не уходить с домена" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">stayOnDomain</span>
+                    <span title="Игнорируемые CSS-селекторы" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">blacklistSelectors</span>
+                    <span title="Остановиться при первой ошибке" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">stopOnFailure</span>
                 </div>
             </div>
 

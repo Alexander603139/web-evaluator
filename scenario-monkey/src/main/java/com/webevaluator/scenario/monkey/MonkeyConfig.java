@@ -30,4 +30,7 @@ public class MonkeyConfig {
 
     // 5. Правила реакции на сбои
     private boolean stopOnFailure = false;
+
+    // 6. Ожидание элементов
+    private int elementTimeoutMs = 3000; // Ждать максимум 3 секунды
 }
