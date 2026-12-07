@@ -159,6 +159,15 @@
         updateApiKeyComment: (id, comment) => apiFetch(`/api/v1/api-keys/${id}/comment`, {
             method: 'PATCH', body: JSON.stringify({ comment })
         }),
+
+        // AI models
+        listAiModels: () => apiFetch('/api/v1/ai-models'),
+        getActiveAiModel: () => apiFetch('/api/v1/ai-models/active'),
+        setActiveAiModel: (id) => apiFetch('/api/v1/ai-models/active', {
+            method: 'PUT', body: JSON.stringify({ id })
+        }),
+        createAiModel: (data) => apiFetch('/api/v1/ai-models', { method: 'POST', body: JSON.stringify(data) }),
+        deleteAiModel: (id) => apiFetch(`/api/v1/ai-models/${encodeURIComponent(id)}`, { method: 'DELETE' }),
     };
 
     // ============ UI helpers ============

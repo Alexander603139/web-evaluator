@@ -1,5 +1,6 @@
 package com.webevaluator.api.handler;
 
+import com.webevaluator.ai.gateway.exception.EmbeddingException;
 import com.webevaluator.core.exception.SecurityPolicyViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -33,6 +34,17 @@ public class GlobalExceptionHandler {
         error.put("error", ex.getClass().getSimpleName());
         error.put("message", ex.getMessage());
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
+    }
+
+    @ExceptionHandler(EmbeddingException.class)
+    public ResponseEntity<Map<String, Object>> handleEmbedding(EmbeddingException ex) {
+        log.error("Embedding failed", ex);
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of(
+                "status", 502,
+                "error", "EMBEDDING_FAILED",
+                "message", ex.getMessage(),
+                "timestamp", OffsetDateTime.now().toString()
+        ));
     }
 
     @ExceptionHandler(SecurityPolicyViolationException.class)

@@ -89,9 +89,61 @@
         </div>
     </div>
 
+    <!-- Секция 3: Управление AI-моделями -->
+    <div class="card mt-4">
+        <h2 class="card__title">Управление AI-моделями</h2>
+        <p class="text-muted text-sm mb-4">
+            Выбранная модель используется для векторизации. Выбор сохраняется отдельно для каждого пользователя.
+        </p>
+
+        <div class="flex mb-4" style="gap: 12px; align-items: center; flex-wrap: wrap;">
+            <label class="text-muted text-sm">Активная модель:</label>
+            <select id="active-model-select" class="input" style="width: 320px;"></select>
+            <button type="button" class="btn btn-primary" id="save-active-model-btn">Сохранить активную</button>
+            <span id="active-model-status" class="text-muted text-sm"></span>
+        </div>
+
+        <div class="table-wrap mb-4">
+            <table class="table">
+                <thead>
+                <tr>
+                    <th>Slug</th>
+                    <th>Название</th>
+                    <th>Model name</th>
+                    <th>Размерность</th>
+                    <th>Ключ</th>
+                    <th style="width: 120px; text-align: right;">Действия</th>
+                </tr>
+                </thead>
+                <tbody id="ai-models-body">
+                <tr><td colspan="6" class="text-muted">Загрузка…</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <p class="text-muted text-sm mb-4">Изменить сохранённую модель нельзя. Чтобы сменить ключ или параметры, удалите модель и добавьте её заново.</p>
+
+        <details id="add-model-details">
+            <summary style="cursor: pointer; margin-bottom: 12px;">➕ Добавить модель в реестр</summary>
+            <form id="add-model-form" class="flex" style="gap: 12px; flex-wrap: wrap; align-items: flex-start;">
+                <input class="input" type="text" id="model-slug" placeholder="Slug (например, my-model)" required style="width: 180px;">
+                <input class="input" type="text" id="model-name" placeholder="Название" required style="width: 200px;">
+                <input class="input" type="text" id="model-model-name" placeholder="Model name" required style="width: 240px;">
+                <input class="input" type="number" id="model-dimension" placeholder="Размерность" required min="1" style="width: 140px;">
+                <input class="input" type="text" id="model-base-url" placeholder="Base URL (https://api.timeweb.ai/v1)" required style="width: 320px;">
+                <input class="input" type="password" id="model-api-key" placeholder="API-ключ модели" required style="width: 320px;" autocomplete="off">
+                <label class="text-sm" style="display: flex; align-items: center; gap: 6px;">
+                    <input type="checkbox" id="model-requires-prefix"> Требует префиксов query:/passage:
+                </label>
+                <button type="submit" class="btn btn-secondary">Добавить</button>
+            </form>
+        </details>
+    </div>
+
 </main>
 
 <script src="js/api.js"></script>
 <script src="js/profile.js"></script>
+<script src="js/ai-models.js"></script>
 </body>
 </html>
