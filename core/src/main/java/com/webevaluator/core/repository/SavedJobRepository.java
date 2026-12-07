@@ -6,6 +6,6 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface SavedJobRepository extends JpaRepository<SavedJob, UUID> {
-    Optional<SavedJob> findByJobId(UUID jobId);
-    void deleteByJobId(UUID jobId);
+    Optional<SavedJob> findByJob_Id(UUID jobId);
+    void deleteByJob_Id(UUID jobId);
 }

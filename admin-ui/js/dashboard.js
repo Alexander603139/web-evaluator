@@ -51,7 +51,7 @@
         if (hasActive) {
             el.innerHTML = '<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#F59E0B;vertical-align:middle;margin-right:6px;"></span>Автообновление · ' + t;
         } else {
-            el.textContent = 'Обновлено: ' + t;
+//            el.textContent = 'Обновлено: ' + t;
         }
     }
 
@@ -76,7 +76,7 @@
             const status = run.status || 'UNKNOWN';
             const createdAt = window.wev.formatDate(run.createdAt);
             const duration = window.wev.formatDuration(run.startedAt, run.finishedAt);
-            const isSaved = run.isSaved ? true : false;
+            const isSaved = !!(run.isSaved || run.saved);
 
             // Подсветка сохраненных строк
             const rowStyle = isSaved ? 'background-color: rgba(62, 207, 142, 0.08);' : '';

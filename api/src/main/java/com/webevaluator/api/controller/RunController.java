@@ -76,7 +76,7 @@ public class RunController {
         if (jobOpt.isEmpty()) return ResponseEntity.notFound().build();
 
         Job job = jobOpt.get();
-        boolean isSaved = savedJobRepository.findByJobId(job.getId()).isPresent();
+        boolean isSaved = savedJobRepository.findByJob_Id(job.getId()).isPresent();
 
         JobResponse.JobResponseBuilder builder = JobResponse.builder()
                 .jobId(job.getId())
@@ -116,7 +116,7 @@ public class RunController {
         List<JobResponse> responses = jobService.listAll(getCurrentUser()).stream()
                 .map(job -> {
                     // Проверяем, есть ли задача в избранном
-                    boolean isSaved = savedJobRepository.findByJobId(job.getId()).isPresent();
+                    boolean isSaved = savedJobRepository.findByJob_Id(job.getId()).isPresent();
 
                     return JobResponse.builder()
                             .jobId(job.getId())

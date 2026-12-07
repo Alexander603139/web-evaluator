@@ -75,7 +75,7 @@ public class JobService {
 
     @Transactional
     public void toggleSavedJob(UUID jobId) {
-        Optional<SavedJob> existing = savedJobRepository.findByJobId(jobId);
+        Optional<SavedJob> existing = savedJobRepository.findByJob_Id(jobId);
         if (existing.isPresent()) {
             savedJobRepository.delete(existing.get());
         } else {
@@ -93,7 +93,7 @@ public class JobService {
 
     @Transactional
     public void deleteJob(UUID jobId) {
-        savedJobRepository.deleteByJobId(jobId);
+        savedJobRepository.deleteByJob_Id(jobId);
         jobRepository.deleteById(jobId);
     }
 
