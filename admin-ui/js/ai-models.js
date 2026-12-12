@@ -94,13 +94,14 @@
 
         const submitBtn = addForm.querySelector('button[type="submit"]');
         submitBtn.disabled = true;
+        const dimVal = document.getElementById('model-dimension').value
 
         try {
             await window.wev.api.createAiModel({
                 slug: document.getElementById('model-slug').value.trim(),
                 name: document.getElementById('model-name').value.trim(),
                 modelName: document.getElementById('model-model-name').value.trim(),
-                dimension: parseInt(document.getElementById('model-dimension').value, 10),
+                dimension: dimVal ? parseInt(dimVal, 10) : null, // <--- ИСПРАВЛЕНИЕ
                 baseUrl: document.getElementById('model-base-url').value.trim(),
                 requiresPrefix: document.getElementById('model-requires-prefix').checked,
                 apiKey: document.getElementById('model-api-key').value.trim(),
