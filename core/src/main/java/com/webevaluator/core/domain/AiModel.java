@@ -30,7 +30,7 @@ public class AiModel {
     private String modelName;
 
     @Column(nullable = true)
-    private int dimension;
+    private Integer dimension;
 
     @Column(name = "requires_prefix", nullable = false)
     private boolean requiresPrefix;
