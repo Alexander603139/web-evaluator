@@ -3,6 +3,7 @@ package com.webevaluator.ai.gateway.service;
 import com.webevaluator.ai.gateway.exception.EmbeddingException;
 import com.webevaluator.ai.gateway.model.AiModelConfig;
 import com.webevaluator.core.domain.AiModel;
+import com.webevaluator.core.security.EncryptionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Service;
 public class ActiveModelProvider {
 
     private final AiModelService aiModelService;
+    private final EncryptionService encryptionService;
 
     public AiModelConfig getActiveModelConfig(String username) {
         AiModel model = aiModelService.getActiveModel(username)
@@ -21,7 +23,7 @@ public class ActiveModelProvider {
                 model.getModelName(),
                 model.getDimension(),
                 model.isRequiresPrefix(),
-                model.getApiKey()
+                encryptionService.decrypt(model.getApiKey()) // <--- РАСШИФРОВЫВАЕМ
         );
     }
 }

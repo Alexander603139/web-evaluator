@@ -20,6 +20,7 @@ services:
       - S3_SECRET_KEY=${S3_SECRET_KEY}
       - S3_BUCKET_NAME=${S3_BUCKET_NAME}
       - S3_REGION=${S3_REGION:-ru-1}
+      - ENCRYPTION_MASTER_KEY=${ENCRYPTION_MASTER_KEY}
     depends_on:
       db:
         condition: service_healthy

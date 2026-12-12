@@ -7,6 +7,7 @@ import com.webevaluator.core.domain.User;
 import com.webevaluator.core.domain.UserActiveAiModel;
 import com.webevaluator.core.repository.AiModelRepository;
 import com.webevaluator.core.repository.UserActiveAiModelRepository;
+import com.webevaluator.core.security.EncryptionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,6 +24,7 @@ public class AiModelService {
     private final AiModelRepository aiModelRepository;
     private final UserActiveAiModelRepository userActiveAiModelRepository;
     private final UserRepository userRepository;
+    private final EncryptionService encryptionService;
 
     @Transactional(readOnly = true)
     public List<AiModel> listModels(String username) {
@@ -42,7 +44,7 @@ public class AiModelService {
                 .modelName(data.modelName())
                 .dimension(data.dimension())
                 .requiresPrefix(data.requiresPrefix())
-                .apiKey(data.apiKey())
+                .apiKey(encryptionService.encrypt(data.apiKey())) // <--- ШИФРУЕМ
                 .build();
         return aiModelRepository.save(model);
     }
