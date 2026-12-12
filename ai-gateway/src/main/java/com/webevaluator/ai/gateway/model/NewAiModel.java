@@ -5,7 +5,7 @@ public record NewAiModel(
         String name,
         String baseUrl,
         String modelName,
-        int dimension,
+        Integer dimension,
         boolean requiresPrefix,
         String apiKey
 ) {

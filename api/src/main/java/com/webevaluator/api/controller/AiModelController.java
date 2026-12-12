@@ -83,7 +83,7 @@ public class AiModelController {
             String name,
             String baseUrl,
             String modelName,
-            int dimension,
+            Integer dimension,
             boolean requiresPrefix,
             String apiKey
     ) {}
@@ -94,7 +94,7 @@ public class AiModelController {
             String name,
             String baseUrl,
             String modelName,
-            int dimension,
+            Integer dimension,
             boolean requiresPrefix,
             boolean hasApiKey
     ) {

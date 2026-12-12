@@ -29,7 +29,7 @@ public class AiModel {
     @Column(name = "model_name", nullable = false, length = 255)
     private String modelName;
 
-    @Column(nullable = false)
+    @Column(nullable = true)
     private int dimension;
 
     @Column(name = "requires_prefix", nullable = false)

@@ -1,0 +1,1 @@
+ALTER TABLE ai_models ALTER COLUMN dimension DROP NOT NULL;
