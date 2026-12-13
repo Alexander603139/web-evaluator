@@ -80,6 +80,13 @@ public class EmbeddingService {
         }
     }
 
+    public int testConnection(String baseUrl, String modelName, String apiKey) {
+        // Создаем временный конфиг (dimension = null, чтобы пропустить проверку)
+        AiModelConfig config = new AiModelConfig("test", baseUrl, modelName, null, false, apiKey);
+        float[] embedding = requestWithRetry(config, "test");
+        return embedding.length;
+    }
+
     private float[] requestOnce(AiModelConfig config, String input) {
         EmbeddingsResponse response = restClient.post()
                 .uri(config.baseUrl() + "/embeddings")
@@ -93,7 +100,7 @@ public class EmbeddingService {
             throw new EmbeddingException("Пустой ответ от модели " + config.slug());
         }
         float[] embedding = response.data().get(0).embedding();
-        if (embedding == null || embedding.length != config.dimension()) {
+        if (embedding == null || (config.dimension() != null && embedding.length != config.dimension())) {
             throw new EmbeddingException("Размерность вектора не совпадает с реестром для модели " + config.slug());
         }
         return embedding;

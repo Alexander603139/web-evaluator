@@ -10,6 +10,7 @@
     const statusEl = document.getElementById('active-model-status');
     const tableBody = document.getElementById('ai-models-body');
     const addForm = document.getElementById('add-model-form');
+    const testBtn = document.getElementById('test-model-btn');
 
     async function loadModels() {
         try {
@@ -113,6 +114,34 @@
             window.wev.showMessage(msg, err.message || 'Не удалось добавить модель', 'error');
         } finally {
             submitBtn.disabled = false;
+        }
+    });
+
+    // --- Проверка подключения ---
+    testBtn.addEventListener('click', async () => {
+        window.wev.hideMessage(msg);
+
+        const baseUrl = document.getElementById('model-base-url').value.trim();
+        const modelName = document.getElementById('model-model-name').value.trim();
+        const apiKey = document.getElementById('model-api-key').value.trim();
+
+        if (!baseUrl || !modelName || !apiKey) {
+            return window.wev.showMessage(msg, 'Для проверки заполните Base URL, Model name и API-ключ', 'error');
+        }
+
+        const originalText = testBtn.textContent;
+        testBtn.disabled = true;
+        testBtn.innerHTML = '<span class="spinner"></span> Проверка...';
+
+        try {
+            const res = await window.wev.api.testAiModel({ baseUrl, modelName, apiKey });
+            document.getElementById('model-dimension').value = res.dimension;
+            window.wev.showMessage(msg, `Успешно! Размерность модели: ${res.dimension}`, 'success');
+        } catch (err) {
+            window.wev.showMessage(msg, err.message || 'Ошибка подключения к модели', 'error');
+        } finally {
+            testBtn.disabled = false;
+            testBtn.textContent = originalText;
         }
     });
 

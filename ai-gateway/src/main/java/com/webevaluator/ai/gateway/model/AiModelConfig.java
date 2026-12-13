@@ -4,7 +4,7 @@ public record AiModelConfig(
         String slug,
         String baseUrl,
         String modelName,
-        int dimension,
+        Integer dimension,
         boolean requiresPrefix,
         String apiKey
 ) {

@@ -3,6 +3,7 @@ package com.webevaluator.api.controller;
 import com.webevaluator.ai.gateway.model.NewAiModel;
 import com.webevaluator.ai.gateway.service.AiModelService;
 import com.webevaluator.core.domain.AiModel;
+import com.webevaluator.ai.gateway.service.EmbeddingService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -19,6 +20,7 @@ import java.util.UUID;
 public class AiModelController {
 
     private final AiModelService aiModelService;
+    private final EmbeddingService embeddingService;
 
     @GetMapping
     public ResponseEntity<List<AiModelResponse>> listModels(Authentication authentication) {
@@ -111,4 +113,24 @@ public class AiModelController {
             );
         }
     }
+
+    @PostMapping("/test")
+    public ResponseEntity<?> testModel(@RequestBody TestModelRequest request) {
+        try {
+            int dimension = embeddingService.testConnection(
+                    request.baseUrl(),
+                    request.modelName(),
+                    request.apiKey()
+            );
+            return ResponseEntity.ok(Map.of("dimension", dimension));
+        } catch (Exception e) {
+            return badRequest(e.getMessage());
+        }
+    }
+
+    public record TestModelRequest(
+            String baseUrl,
+            String modelName,
+            String apiKey
+    ) {}
 }

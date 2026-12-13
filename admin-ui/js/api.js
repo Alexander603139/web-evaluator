@@ -168,6 +168,10 @@
         }),
         createAiModel: (data) => apiFetch('/api/v1/ai-models', { method: 'POST', body: JSON.stringify(data) }),
         deleteAiModel: (id) => apiFetch(`/api/v1/ai-models/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+        testAiModel: (data) => apiFetch('/api/v1/ai-models/test', {
+            method: 'POST',
+            body: JSON.stringify(data)
+        }),
     };
 
     // ============ UI helpers ============
