@@ -17,6 +17,7 @@ jobs:
           host: ${{ secrets.TIMEWEB_HOST }}
           username: root
           key: ${{ secrets.TIMEWEB_SSH_KEY }}
+          script_stop: true
           script: |
             rm -rf /opt/web-evaluator
             mkdir -p /opt/web-evaluator
@@ -63,6 +64,7 @@ jobs:
           username: root
           key: ${{ secrets.TIMEWEB_SSH_KEY }}
           script: |
+            set -e
             cd /opt/web-evaluator
           
             echo "=== [1/4] Pulling new remote images ==="

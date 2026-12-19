@@ -54,19 +54,19 @@ public class AiModelService {
         aiModelRepository.delete(model);
     }
 
+    @Transactional(readOnly = true)
+    public Optional<AiModel> getActiveModel(String username) {
+        return userActiveAiModelRepository.findByUser_Username(username)
+                .map(UserActiveAiModel::getEmbeddingModel);
+    }
+
     public AiModel setActiveModel(String username, UUID id) {
         AiModel model = findOwnedModel(username, id);
         UserActiveAiModel active = userActiveAiModelRepository.findByUser_Username(username)
                 .orElseGet(() -> UserActiveAiModel.builder().user(findUser(username)).build());
-        active.setModel(model);
+        active.setEmbeddingModel(model);
         userActiveAiModelRepository.save(active);
         return model;
-    }
-
-    @Transactional(readOnly = true)
-    public Optional<AiModel> getActiveModel(String username) {
-        return userActiveAiModelRepository.findByUser_Username(username)
-                .map(UserActiveAiModel::getModel);
     }
 
     private AiModel findOwnedModel(String username, UUID id) {
