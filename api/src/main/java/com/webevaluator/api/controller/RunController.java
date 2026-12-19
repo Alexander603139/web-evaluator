@@ -58,13 +58,23 @@ public class RunController {
     public ResponseEntity<RunResponse> createRun(@Valid @RequestBody RunRequest request) {
         securityPolicy.validate(request.getUrl());
 
+        User currentUser = getCurrentUser();
+        if (request.getScenarioType() == com.webevaluator.core.domain.ScenarioType.MONKEY_AI) {
+            boolean isAdmin = "ADMIN".equals(currentUser.getRole().name());
+            boolean aiEnabled = Boolean.TRUE.equals(currentUser.getAiEnabled());
+            if (!isAdmin && !aiEnabled) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                        HttpStatus.FORBIDDEN, "AI-тестирование недоступно для вашей учетной записи");
+            }
+        }
+
         log.info("Received run request: url={}, scenarioType={}", request.getUrl(), request.getScenarioType());
         Job job = jobService.createJob(
                 request.getUrl(),
                 request.getScenarioType(),
                 request.getScenarioConfig(),
                 request.getCredential(),
-                getCurrentUser()); // <--- ПЕРЕДАЕМ ПОЛЬЗОВАТЕЛЯ
+                currentUser); // <--- ПЕРЕДАЕМ ПОЛЬЗОВАТЕЛЯ
 
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .body(new RunResponse(job.getId(), job.getStatus()));

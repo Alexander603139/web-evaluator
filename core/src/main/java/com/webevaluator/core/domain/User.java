@@ -38,11 +38,15 @@ public class User {
     @Column(columnDefinition = "TEXT")
     private String comment;
 
+    @Column(name = "ai_enabled", nullable = false)
+    private Boolean aiEnabled;
+
     @PrePersist
     void onCreate() {
         createdAt = OffsetDateTime.now();
         updatedAt = OffsetDateTime.now();
         if (active == null) active = true;
+        if (aiEnabled == null) aiEnabled = false;
     }
 
     @PreUpdate

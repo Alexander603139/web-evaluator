@@ -18,6 +18,14 @@ public class UserActiveAiModel {
     private User user;
 
     @ManyToOne
-    @JoinColumn(name = "model_id")
-    private AiModel model;
+    @JoinColumn(name = "embedding_model_id")
+    private AiModel embeddingModel;
+
+    @ManyToOne
+    @JoinColumn(name = "llm_model_id")
+    private AiModel llmModel;
+
+    @ManyToOne
+    @JoinColumn(name = "vlm_model_id")
+    private AiModel vlmModel;
 }

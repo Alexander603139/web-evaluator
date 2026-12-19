@@ -29,7 +29,8 @@ public class UserController {
     public ResponseEntity<List<UserResponse>> getAllUsers() {
         List<UserResponse> users = userRepository.findAll().stream()
                 // .name() превращает Enum в String
-                .map(u -> new UserResponse(u.getId(), u.getUsername(), u.getRole().name(), u.getCreatedAt(), u.getComment()))
+                .map(u -> new UserResponse(u.getId(), u.getUsername(), u.getRole().name(),
+                        u.getCreatedAt(), u.getComment(), u.getAiEnabled()))
                 .collect(Collectors.toList());
         return ResponseEntity.ok(users);
     }
@@ -50,7 +51,8 @@ public class UserController {
 
         user = userRepository.save(user);
 
-        return ResponseEntity.ok(new UserResponse(user.getId(), user.getUsername(), user.getRole().name(), user.getCreatedAt(), user.getComment()));
+        return ResponseEntity.ok(new UserResponse(user.getId(), user.getUsername(), user.getRole().name(),
+                user.getCreatedAt(), user.getComment(), user.getAiEnabled()));
     }
 
     @DeleteMapping("/{id}")
@@ -75,5 +77,16 @@ public class UserController {
         return ResponseEntity.ok().build();
     }
 
-    public record UserResponse(UUID id, String username, String role, OffsetDateTime createdAt, String comment) {}
+    @PatchMapping("/{id}/ai-enabled")
+    public ResponseEntity<Void> setAiEnabled(@PathVariable UUID id, @RequestBody java.util.Map<String, Boolean> body) {
+        User user = userRepository.findById(id).orElseThrow(() -> new RuntimeException("User not found"));
+        if (user.getRole() == Role.ADMIN) {
+            return ResponseEntity.badRequest().build(); // для ADMIN всегда включено
+        }
+        user.setAiEnabled(Boolean.TRUE.equals(body.get("aiEnabled")));
+        userRepository.save(user);
+        return ResponseEntity.ok().build();
+    }
+
+    public record UserResponse(UUID id, String username, String role, OffsetDateTime createdAt, String comment, Boolean aiEnabled) {}
 }

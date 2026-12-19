@@ -8,4 +8,5 @@ import java.util.UUID;
 
 public interface UserActiveAiModelRepository extends JpaRepository<UserActiveAiModel, UUID> {
     Optional<UserActiveAiModel> findByUser_Username(String username);
+    Optional<UserActiveAiModel> findByUser_Id(UUID userId);
 }
