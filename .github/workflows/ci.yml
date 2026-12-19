@@ -68,7 +68,7 @@ jobs:
             cd /opt/web-evaluator
           
             echo "=== [1/4] Pulling new remote images ==="
-            docker compose pull
+            docker compose pull --ignore-pull-failures || true
           
             echo "=== [2/4] Building changed local images ==="
             # Убираем --no-cache. Docker сам поймет по кэшу, изменился ли код.
