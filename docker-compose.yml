@@ -27,7 +27,7 @@ services:
     restart: unless-stopped
 
   db:
-    image: pgvector/pgvector:pg15
+    image: postgres:15-alpine
     container_name: web-evaluator-db
     environment:
       POSTGRES_DB: web_evaluator
