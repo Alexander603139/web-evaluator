@@ -16,4 +16,5 @@ public class RunRequest {
 
     private String scenarioConfig;
     private Credential credential;
+    private String comment;
 }

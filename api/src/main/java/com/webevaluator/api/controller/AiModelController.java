@@ -2,6 +2,7 @@ package com.webevaluator.api.controller;
 
 import com.webevaluator.ai.gateway.model.NewAiModel;
 import com.webevaluator.ai.gateway.service.AiModelService;
+import com.webevaluator.ai.gateway.service.ChatService;
 import com.webevaluator.core.domain.AiModel;
 import com.webevaluator.ai.gateway.service.EmbeddingService;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,7 @@ public class AiModelController {
 
     private final AiModelService aiModelService;
     private final EmbeddingService embeddingService;
+    private final ChatService chatService;
 
     @GetMapping
     public ResponseEntity<List<AiModelResponse>> listModels(Authentication authentication) {
@@ -73,6 +75,62 @@ public class AiModelController {
             return badRequest(e.getMessage());
         }
     }
+
+    @PostMapping("/{id}/test")
+    public ResponseEntity<?> testModelById(@PathVariable UUID id,
+                                           @RequestParam String mode,
+                                           Authentication authentication) {
+        try {
+            com.webevaluator.ai.gateway.model.AiModelConfig cfg =
+                    aiModelService.getDecryptedConfig(authentication.getName(), id);
+            switch (mode.toUpperCase()) {
+                case "EMBEDDING": {
+                    int dim = embeddingService.testConnection(cfg.baseUrl(), cfg.modelName(), cfg.apiKey());
+                    return ResponseEntity.ok(Map.of("ok", true, "dimension", dim));
+                }
+                case "CHAT": {
+                    chatService.testChat(cfg);
+                    return ResponseEntity.ok(Map.of("ok", true));
+                }
+                case "VISION": {
+                    chatService.testVision(cfg);
+                    return ResponseEntity.ok(Map.of("ok", true));
+                }
+                default:
+                    return badRequest("Unknown mode: " + mode);
+            }
+        } catch (Exception e) {
+            return badRequest(e.getMessage());
+        }
+    }
+
+    @GetMapping("/user-selection")
+    public ResponseEntity<UserSelectionResponse> getUserSelection(Authentication authentication) {
+        var sel = aiModelService.getUserSelection(authentication.getName());
+        return ResponseEntity.ok(new UserSelectionResponse(
+                sel.getEmbeddingModel() != null ? sel.getEmbeddingModel().getId() : null,
+                sel.getLlmModel() != null ? sel.getLlmModel().getId() : null,
+                sel.getVlmModel() != null ? sel.getVlmModel().getId() : null
+        ));
+    }
+
+    @PutMapping("/user-selection")
+    public ResponseEntity<?> setUserSelection(@RequestBody UserSelectionRequest request,
+                                              Authentication authentication) {
+        try {
+            aiModelService.setUserSelection(
+                    authentication.getName(),
+                    request.embeddingModelId(),
+                    request.llmModelId(),
+                    request.vlmModelId());
+            return ResponseEntity.ok().build();
+        } catch (IllegalArgumentException e) {
+            return badRequest(e.getMessage());
+        }
+    }
+
+    public record UserSelectionRequest(UUID embeddingModelId, UUID llmModelId, UUID vlmModelId) {}
+    public record UserSelectionResponse(UUID embeddingModelId, UUID llmModelId, UUID vlmModelId) {}
 
     private ResponseEntity<Map<String, String>> badRequest(String message) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("message", message));

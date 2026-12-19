@@ -32,7 +32,8 @@ public class JobService {
     private final ObjectMapper objectMapper;
 
     @Transactional
-    public Job createJob(String url, ScenarioType scenarioType, String scenarioConfig, Credential credential, User user) {
+    public Job createJob(String url, ScenarioType scenarioType, String scenarioConfig,
+                         Credential credential, User user, String comment) {
         String finalConfig = scenarioConfig != null ? scenarioConfig : "{}";
         Long seed = null;
 
@@ -68,6 +69,7 @@ public class JobService {
                 .credential(credential)
                 .user(user)
                 .seed(seed)
+                .comment(comment)
                 .build();
 
         return jobRepository.save(job);

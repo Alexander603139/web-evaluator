@@ -1,5 +1,6 @@
 package com.webevaluator.ai.gateway.service;
 
+import com.webevaluator.ai.gateway.model.AiModelConfig;
 import com.webevaluator.ai.gateway.model.NewAiModel;
 import com.webevaluator.auth.repository.UserRepository;
 import com.webevaluator.core.domain.AiModel;
@@ -58,6 +59,33 @@ public class AiModelService {
     public Optional<AiModel> getActiveModel(String username) {
         return userActiveAiModelRepository.findByUser_Username(username)
                 .map(UserActiveAiModel::getEmbeddingModel);
+    }
+
+    public AiModelConfig getDecryptedConfig(String username, UUID id) {
+        AiModel model = findOwnedModel(username, id);
+        return new AiModelConfig(
+                model.getSlug(),
+                model.getBaseUrl(),
+                model.getModelName(),
+                model.getDimension(),
+                model.isRequiresPrefix(),
+                encryptionService.decrypt(model.getApiKey())
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public UserActiveAiModel getUserSelection(String username) {
+        return userActiveAiModelRepository.findByUser_Username(username)
+                .orElse(UserActiveAiModel.builder().build());
+    }
+
+    public UserActiveAiModel setUserSelection(String username, UUID embeddingId, UUID llmId, UUID vlmId) {
+        UserActiveAiModel active = userActiveAiModelRepository.findByUser_Username(username)
+                .orElseGet(() -> UserActiveAiModel.builder().user(findUser(username)).build());
+        active.setEmbeddingModel(embeddingId != null ? findOwnedModel(username, embeddingId) : null);
+        active.setLlmModel(llmId != null ? findOwnedModel(username, llmId) : null);
+        active.setVlmModel(vlmId != null ? findOwnedModel(username, vlmId) : null);
+        return userActiveAiModelRepository.save(active);
     }
 
     public AiModel setActiveModel(String username, UUID id) {

@@ -74,7 +74,8 @@ public class RunController {
                 request.getScenarioType(),
                 request.getScenarioConfig(),
                 request.getCredential(),
-                currentUser); // <--- ПЕРЕДАЕМ ПОЛЬЗОВАТЕЛЯ
+                currentUser,
+                request.getComment()); // <--- ПЕРЕДАЕМ ПОЛЬЗОВАТЕЛЯ
 
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .body(new RunResponse(job.getId(), job.getStatus()));
