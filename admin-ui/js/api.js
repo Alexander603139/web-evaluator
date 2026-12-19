@@ -176,6 +176,15 @@
         setUserAiEnabled: (id, aiEnabled) => apiFetch(`/api/v1/users/${id}/ai-enabled`, {
             method: 'PATCH', body: JSON.stringify({ aiEnabled })
         }),
+
+        // AI model selection (per-user)
+        getUserAiSelection: () => apiFetch('/api/v1/ai-models/user-selection'),
+        setUserAiSelection: (data) => apiFetch('/api/v1/ai-models/user-selection', {
+            method: 'PUT', body: JSON.stringify(data)
+        }),
+        testAiModelById: (id, mode) => apiFetch(`/api/v1/ai-models/${id}/test?mode=${mode}`, {
+            method: 'POST'
+        }),
     };
 
     // ============ UI helpers ============

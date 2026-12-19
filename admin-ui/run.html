@@ -43,6 +43,7 @@
                 <label for="scenarioType">Тип сценария</label>
                 <select class="select" id="scenarioType">
                     <option value="MONKEY">MONKEY (случайные действия)</option>
+                    <option value="MONKEY_AI">MONKEY-AI (умное хаотичное тестирование)</option>
                     <option value="EXPLORATORY">EXPLORATORY (обход ссылок)</option>
                 </select>
             </div>
@@ -82,7 +83,82 @@
                     <span title="Остановиться при первой ошибке" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">stopOnFailure</span>
                 </div>
             </div>
+            <div class="form-group">
+                <label for="comment">Комментарий / Цель теста</label>
+                <input class="input" type="text" id="comment" placeholder="Например: проверить работу корзины при добавлении товара" maxlength="1000">
+                <div class="hint">Для MONKEY-AI используется в goal-check и сохраняется в RAG.</div>
+            </div>
+            <!-- Блок MONKEY-AI -->
+            <div id="monkey-ai-block" style="display: none;">
+                <div id="seed-lock-msg" class="alert alert-info" style="display:none; margin-bottom: 16px;">
+                    При запуске по Seed используется точная копия конфигурации исходного теста — AI и RAG отключаются.
+                </div>
 
+                <div class="card mb-4" style="background: var(--bg-alt);">
+                    <h2 class="card__title">AI-модели для запуска</h2>
+                    <div id="models-status-msg" class="text-muted text-sm mb-4"></div>
+
+                    <div class="form-group">
+                        <label>Embedding (поиск похожих тестов в RAG)</label>
+                        <div class="flex" style="gap: 8px;">
+                            <select class="select" id="ai-embedding-select" style="flex:1;"><option value="">— выберите модель —</option></select>
+                            <button type="button" class="btn btn-secondary btn-sm" data-test-role="EMBEDDING">Проверить</button>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>LLM (анализ страницы и логов)</label>
+                        <div class="flex" style="gap: 8px;">
+                            <select class="select" id="ai-llm-select" style="flex:1;"><option value="">— выберите модель —</option></select>
+                            <button type="button" class="btn btn-secondary btn-sm" data-test-role="CHAT">Проверить</button>
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label>Vision / VLM (проверка скриншотов)</label>
+                        <div class="flex" style="gap: 8px;">
+                            <select class="select" id="ai-vlm-select" style="flex:1;"><option value="">— выберите модель —</option></select>
+                            <button type="button" class="btn btn-secondary btn-sm" data-test-role="VISION">Проверить</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card mb-4" style="background: var(--bg-alt);">
+                    <h2 class="card__title">RAG (подогрев хаоса на основе избранного)</h2>
+                    <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin-bottom: 12px;">
+                        <input type="checkbox" id="ai-use-rag"> Использовать RAG (поиск по избранному)
+                    </label>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="ai-rag-threshold">Порог сходства (0.0 – 1.0)</label>
+                        <input type="number" class="input" id="ai-rag-threshold" min="0" max="1" step="0.05" value="0.8" style="width: 140px;">
+                    </div>
+                </div>
+
+                <div class="card mb-4" style="background: var(--bg-alt);">
+                    <h2 class="card__title">AI-конфигуратор и аналитика (LLM)</h2>
+                    <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin-bottom: 8px;">
+                        <input type="checkbox" id="ai-smart-prerun"> Умная настройка весов и границ (Pre-run)
+                    </label>
+                    <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                        <input type="checkbox" id="ai-repro-postrun"> Генерация воспроизводимого отчёта (Post-run)
+                    </label>
+                </div>
+
+                <div class="card mb-4" style="background: var(--bg-alt);">
+                    <h2 class="card__title">Визуальный контроль (VLM)</h2>
+                    <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin-bottom: 8px;">
+                        <input type="checkbox" id="ai-vlm-during"> Периодический аудит вёрстки (During-run)
+                    </label>
+                    <div class="form-group" id="ai-vlm-interval-group" style="display:none;">
+                        <label for="ai-vlm-interval">Интервал проверки (в шагах)</label>
+                        <input type="number" class="input" id="ai-vlm-interval" min="5" max="50" value="15" style="width: 120px;">
+                    </div>
+                    <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin-bottom: 8px;">
+                        <input type="checkbox" id="ai-vlm-failval"> Валидация падений по скриншоту (Post-run)
+                    </label>
+                    <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                        <input type="checkbox" id="ai-vlm-goalcheck"> Проверка достижения цели (Post-run)
+                    </label>
+                </div>
+            </div>
             <div class="form-group" style="margin-top: 24px; border-top: 1px solid var(--border); padding-top: 16px;">
                 <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
                     <input type="checkbox" id="use-cred" style="width:16px; height:16px;">

@@ -51,13 +51,25 @@
             navigationWeight: 10, stayOnDomain: true,
             blacklistSelectors: ["#logout", ".btn-delete"], stopOnFailure: false
         }, null, 2),
+
+        MONKEY_AI: JSON.stringify({
+            seed: null, totalActions: 50, maxDurationSeconds: 60, throttleMs: 200,
+            elementTimeoutMs: 3000, navigationTimeoutMs: 30000,
+            clickWeight: 40, typeWeight: 15, scrollWeight: 25, keyboardWeight: 10,
+            navigationWeight: 10, stayOnDomain: true,
+            blacklistSelectors: ["#logout", ".btn-delete"], stopOnFailure: false
+        }, null, 2),
+
         EXPLORATORY: JSON.stringify({
             maxPages: 10, stayOnDomain: true
         }, null, 2)
     };
 
     scenarioTypeSelect.addEventListener('change', (e) => {
-        scenarioConfigTextarea.value = defaults[e.target.value] || '{}';
+        const t = e.target.value;
+        scenarioConfigTextarea.value = defaults[t] || '{}';
+        toggleMonkeyAiBlock();
+        refreshAiDisabled();
     });
 
     const submitBtn = document.getElementById('submit-btn');
@@ -105,6 +117,32 @@
             }
         }
 
+        // Если MONKEY-AI: дописать aiOptions
+        if (scenarioType === 'MONKEY_AI') {
+            try {
+                const base = JSON.parse(scenarioConfig);
+                const _thr = parseFloat(ragThresholdInput.value);
+                const _int = parseInt(vlmIntervalInput.value, 10);
+
+                base.aiOptions = {
+                    embeddingModelId: embSelect.value || null,
+                    llmModelId: llmSelect.value || null,
+                    vlmModelId: vlmSelect.value || null,
+                    useRag: useRagCb.checked,
+                    ragSimilarityThreshold: Number.isFinite(_thr) ? _thr : 0.8,
+                    smartConfigPreRun: smartPreCb.checked,
+                    reproducibleReportPostRun: reproPostCb.checked,
+                    vlmDuringRunAudit: vlmDuringCb.checked,
+                    vlmAuditStepInterval: Number.isFinite(_int) ? _int : 15,
+                    vlmFailureValidation: vlmFailvalCb.checked,
+                    vlmGoalCheck: vlmGoalCb.checked
+                };
+                scenarioConfig = JSON.stringify(base);
+            } catch (e) {
+                return window.wev.showMessage(msg, 'Ошибка сборки aiOptions: ' + e.message, 'error');
+            }
+        }
+
         // 4. Отправка
         const payload = {
             url: url,
@@ -113,6 +151,9 @@
         };
         if (credential) payload.credential = credential;
 
+        const commentVal = commentInput.value.trim();
+        if (commentVal) payload.comment = commentVal;
+
         submitBtn.disabled = true;
         const originalText = submitBtn.textContent;
         submitBtn.innerHTML = '<span class="spinner"></span> Запуск…';
@@ -120,6 +161,15 @@
         try {
             const res = await window.wev.api.createRun(payload);
             // res = { jobId: "...", status: "PENDING" }
+            if (scenarioType === 'MONKEY_AI') {
+                try {
+                    await window.wev.api.setUserAiSelection({
+                        embeddingModelId: embSelect.value || null,
+                        llmModelId: llmSelect.value || null,
+                        vlmModelId: vlmSelect.value || null
+                    });
+                } catch (e) { console.warn('save selection failed:', e); }
+            }
             window.location.href = 'job.html?id=' + encodeURIComponent(res.jobId);
         } catch (err) {
             if (err.status === 400) {
@@ -133,5 +183,136 @@
             submitBtn.disabled = false;
             submitBtn.textContent = originalText;
         }
+    });
+
+    // ============ MONKEY-AI ============
+    const monkeyAiBlock = document.getElementById('monkey-ai-block');
+    const seedLockMsg = document.getElementById('seed-lock-msg');
+    const modelsStatusMsg = document.getElementById('models-status-msg');
+    const embSelect = document.getElementById('ai-embedding-select');
+    const llmSelect = document.getElementById('ai-llm-select');
+    const vlmSelect = document.getElementById('ai-vlm-select');
+    const useRagCb = document.getElementById('ai-use-rag');
+    const ragThresholdInput = document.getElementById('ai-rag-threshold');
+    const smartPreCb = document.getElementById('ai-smart-prerun');
+    const reproPostCb = document.getElementById('ai-repro-postrun');
+    const vlmDuringCb = document.getElementById('ai-vlm-during');
+    const vlmIntervalGroup = document.getElementById('ai-vlm-interval-group');
+    const vlmIntervalInput = document.getElementById('ai-vlm-interval');
+    const vlmFailvalCb = document.getElementById('ai-vlm-failval');
+    const vlmGoalCb = document.getElementById('ai-vlm-goalcheck');
+    const commentInput = document.getElementById('comment');
+
+    let aiModelsCache = [];
+    let aiModelsLoaded = false;
+
+    function toggleMonkeyAiBlock() {
+        const isAi = scenarioTypeSelect.value === 'MONKEY_AI';
+        monkeyAiBlock.style.display = isAi ? 'block' : 'none';
+        if (isAi && !aiModelsLoaded) loadAiModelsAndSelection();
+    }
+
+    async function loadAiModelsAndSelection() {
+        try {
+            const [models, selection] = await Promise.all([
+                window.wev.api.listAiModels(),
+                window.wev.api.getUserAiSelection().catch(() => ({}))
+            ]);
+            aiModelsCache = models || [];
+            aiModelsLoaded = true;
+
+            const options = '<option value="">— выберите модель —</option>' +
+            aiModelsCache.map(m => `<option value="${m.id}">${window.wev.escapeHtml(m.name)} (${window.wev.escapeHtml(m.slug)})</option>`).join('');
+            embSelect.innerHTML = options;
+            llmSelect.innerHTML = options;
+            vlmSelect.innerHTML = options;
+
+            if (selection.embeddingModelId) embSelect.value = selection.embeddingModelId;
+            if (selection.llmModelId) llmSelect.value = selection.llmModelId;
+            if (selection.vlmModelId) vlmSelect.value = selection.vlmModelId;
+
+            modelsStatusMsg.textContent = aiModelsCache.length === 0
+            ? 'В реестре нет моделей. Добавьте их в разделе «Профиль».'
+            : `Моделей в реестре: ${aiModelsCache.length}`;
+
+            refreshAiDisabled();
+        } catch (e) {
+            console.error(e);
+            modelsStatusMsg.textContent = 'Не удалось загрузить список моделей: ' + (e.message || e);
+        }
+    }
+
+    function isSeedPresent() {
+        try {
+            const cfg = JSON.parse(scenarioConfigTextarea.value.replace(/,\s*}/g, '}'));
+            return cfg.seed !== null && cfg.seed !== undefined;
+        } catch { return false; }
+    }
+
+    function refreshAiDisabled() {
+        const isAi = scenarioTypeSelect.value === 'MONKEY_AI';
+        if (!isAi) return;
+
+        const seedPresent = isSeedPresent();
+        const noModels = aiModelsCache.length === 0;
+        const commentEmpty = !commentInput.value.trim();
+
+        // Seed = всё disabled
+        seedLockMsg.style.display = seedPresent ? 'block' : 'none';
+        [embSelect, llmSelect, vlmSelect].forEach(el => {
+            el.disabled = seedPresent || noModels;
+        });
+        document.querySelectorAll('[data-test-role]').forEach(b => {
+            b.disabled = seedPresent || noModels;
+        });
+
+        const noEmb = seedPresent || noModels || !embSelect.value;
+        const noLlm = seedPresent || noModels || !llmSelect.value;
+        const noVlm = seedPresent || noModels || !vlmSelect.value;
+
+        useRagCb.disabled = noEmb;
+        ragThresholdInput.disabled = noEmb || !useRagCb.checked;
+
+        smartPreCb.disabled = noLlm;
+        reproPostCb.disabled = noLlm;
+
+        vlmDuringCb.disabled = noVlm;
+        vlmFailvalCb.disabled = noVlm;
+        if (commentEmpty) vlmGoalCb.checked = false;
+        vlmGoalCb.disabled = noVlm || commentEmpty;
+        vlmIntervalGroup.style.display = vlmDuringCb.checked ? 'block' : 'none';
+        vlmIntervalInput.disabled = !vlmDuringCb.checked;
+    }
+
+    // Триггеры
+    [embSelect, llmSelect, vlmSelect].forEach(el => el.addEventListener('change', refreshAiDisabled));
+    [useRagCb, smartPreCb, reproPostCb, vlmDuringCb, vlmFailvalCb, vlmGoalCb].forEach(el =>
+    el.addEventListener('change', refreshAiDisabled));
+    commentInput.addEventListener('input', refreshAiDisabled);
+    scenarioConfigTextarea.addEventListener('input', () => refreshAiDisabled());
+    scenarioConfigTextarea.addEventListener('blur', () => refreshAiDisabled());
+
+    // Проверка модели по кнопке
+    document.querySelectorAll('[data-test-role]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            const role = btn.getAttribute('data-test-role');
+            const sel = role === 'EMBEDDING' ? embSelect : role === 'CHAT' ? llmSelect : vlmSelect;
+            const id = sel.value;
+            if (!id) return window.wev.showMessage(msg, 'Выберите модель для проверки', 'error');
+
+            const orig = btn.textContent;
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner"></span>';
+            try {
+                const res = await window.wev.api.testAiModelById(id, role);
+                const txt = res.dimension ? `OK (dim=${res.dimension})` : 'OK';
+                window.wev.showMessage(msg, `Проверка ${role}: ${txt}`, 'success');
+            } catch (e) {
+                window.wev.showMessage(msg, `Ошибка ${role}: ${e.message || e}`, 'error');
+            } finally {
+                btn.textContent = orig;
+                btn.disabled = false;
+            }
+        });
     });
 })();
