@@ -36,6 +36,12 @@
                 tr.innerHTML = `
           <td><strong>${window.wev.escapeHtml(u.username)}</strong></td>
           <td><span class="badge ${u.role === 'ADMIN' ? 'badge-success' : ''}">${u.role}</span></td>
+          <td>
+            ${u.role === 'ADMIN'
+              ? '<span class="text-muted text-xs">Включено по умолчанию</span>'
+              : `<input type="checkbox" class="ai-toggle" data-id="${u.id}" ${u.aiEnabled ? 'checked' : ''}>`
+            }
+          </td>
           <td class="text-muted text-sm">${window.wev.formatDate(u.createdAt)}</td>
           <td><input type="text" class="input comment-input" style="padding:4px 8px; font-size:12px; width:100%;" value="${window.wev.escapeHtml(u.comment || '')}" data-id="${u.id}" placeholder="..."></td>
           <td style="text-align: right;">
@@ -63,7 +69,7 @@
             });
 
         } catch (err) {
-            tableBody.innerHTML = '<tr><td colspan="4" class="text-danger">Ошибка загрузки пользователей</td></tr>';
+            tableBody.innerHTML = '<tr><td colspan="6" class="text-danger">Ошибка загрузки пользователей</td></tr>';
             window.wev.showMessage(msg, err.message || 'Доступ запрещен', 'error');
         }
     }
@@ -104,6 +110,17 @@
                 window.wev.showMessage(msg, 'Комментарий сохранен', 'success');
             } catch (err) {
                 window.wev.showMessage(msg, 'Ошибка сохранения', 'error');
+            }
+        }
+        if (e.target.classList.contains('ai-toggle')) {
+            const id = e.target.getAttribute('data-id');
+            const val = e.target.checked;
+            try {
+                await window.wev.api.setUserAiEnabled(id, val);
+                window.wev.showMessage(msg, 'AI-доступ обновлён', 'success');
+            } catch (err) {
+                e.target.checked = !val;
+                window.wev.showMessage(msg, err.message || 'Ошибка обновления AI-доступа', 'error');
             }
         }
     });

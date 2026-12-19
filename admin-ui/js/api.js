@@ -172,6 +172,10 @@
             method: 'POST',
             body: JSON.stringify(data)
         }),
+
+        setUserAiEnabled: (id, aiEnabled) => apiFetch(`/api/v1/users/${id}/ai-enabled`, {
+            method: 'PATCH', body: JSON.stringify({ aiEnabled })
+        }),
     };
 
     // ============ UI helpers ============
