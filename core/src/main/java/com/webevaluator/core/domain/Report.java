@@ -36,6 +36,10 @@ public class Report {
     @Column(nullable = false, columnDefinition = "jsonb")
     private String artifacts;
 
+    @JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+    @Column(name = "page_signature", columnDefinition = "jsonb")
+    private String pageSignature;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 

@@ -30,6 +30,7 @@ public class JobService {
 
     private final SavedJobRepository savedJobRepository;
     private final ObjectMapper objectMapper;
+    private final RagIndexService ragIndexService;
 
     @Transactional
     public Job createJob(String url, ScenarioType scenarioType, String scenarioConfig,
@@ -75,14 +76,16 @@ public class JobService {
         return jobRepository.save(job);
     }
 
-    @Transactional
     public void toggleSavedJob(UUID jobId) {
         Optional<SavedJob> existing = savedJobRepository.findByJob_Id(jobId);
+        Job job = jobRepository.findById(jobId)
+                .orElseThrow(() -> new RuntimeException("Job not found"));
         if (existing.isPresent()) {
             savedJobRepository.delete(existing.get());
+            ragIndexService.deleteVector(job);
         } else {
-            Job job = jobRepository.findById(jobId).orElseThrow(() -> new RuntimeException("Job not found"));
             savedJobRepository.save(SavedJob.builder().job(job).build());
+            ragIndexService.indexSavedJob(job);
         }
     }
 
@@ -95,8 +98,17 @@ public class JobService {
 
     @Transactional
     public void deleteJob(UUID jobId) {
+        Job job = jobRepository.findById(jobId).orElse(null);
+        boolean wasSaved = savedJobRepository.findByJob_Id(jobId).isPresent();
         savedJobRepository.deleteByJob_Id(jobId);
         jobRepository.deleteById(jobId);
+        if (wasSaved && job != null) {
+            try {
+                ragIndexService.deleteVector(job);
+            } catch (Exception e) {
+                log.warn("Failed to delete vector for job {}: {}", jobId, e.getMessage());
+            }
+        }
     }
 
     @Transactional(readOnly = true)

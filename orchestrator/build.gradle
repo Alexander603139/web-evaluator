@@ -11,6 +11,7 @@ dependencies {
     api project(':scenario-exploratory')
     api project(':scenario-ai')
     implementation project(':credentials')
+    implementation project(':ai-gateway')
     api 'org.springframework.boot:spring-boot-starter-data-jpa'
 
     compileOnly 'org.projectlombok:lombok'
