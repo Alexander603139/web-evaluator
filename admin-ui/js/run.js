@@ -222,7 +222,7 @@
             aiModelsLoaded = true;
 
             const options = '<option value="">— выберите модель —</option>' +
-            aiModelsCache.map(m => `<option value="${m.id}">${window.wev.escapeHtml(m.name)} (${window.wev.escapeHtml(m.slug)})</option>`).join('');
+            aiModelsCache.map(m => `<option value="${m.id}">${window.wev.escapeHtml(m.name)}</option>`).join('');
             embSelect.innerHTML = options;
             llmSelect.innerHTML = options;
             vlmSelect.innerHTML = options;
