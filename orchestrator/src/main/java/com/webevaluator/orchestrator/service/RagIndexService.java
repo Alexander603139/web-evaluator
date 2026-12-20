@@ -34,7 +34,7 @@ public class RagIndexService {
     private final ActiveModelProvider activeModelProvider;
     private final ReportService reportService;
     private final RagTextBuilder textBuilder;
-    private final FileRepository fileRepository;
+    private final FileMetaService fileMetaService;
 
     public void indexSavedJob(Job job) {
         User user = job.getUser();
@@ -94,16 +94,9 @@ public class RagIndexService {
     }
 
     private void updateFileMeta(User user, String modelSlug, List<VectorRecord> records) {
-        fileRepository.deleteByUser_IdAndFileTypeAndModelSlug(user.getId(), FILE_TYPE_VECTORS, modelSlug);
-        if (records.isEmpty()) return;
-
-        String s3Path = user.getId() + "/vectors/" + modelSlug + "/vectors.json";
-        fileRepository.save(FileMeta.builder()
-                .user(user)
-                .fileType(FILE_TYPE_VECTORS)
-                .modelSlug(modelSlug)
-                .s3Path(s3Path)
-                .sizeBytes(0)
-                .build());
+        String s3Path = records.isEmpty()
+                ? null
+                : user.getId() + "/vectors/" + modelSlug + "/vectors.json";
+        fileMetaService.replace(user.getId(), FILE_TYPE_VECTORS, modelSlug, s3Path, 0, user);
     }
 }
