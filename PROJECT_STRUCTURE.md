@@ -2,215 +2,215 @@
 
 ```
 web_evaluator/
-├── admin-ui/                      # Frontend админ-панель (HTML/JS/CSS, вне Gradle)
+├── admin-ui/                      # Статическая админ-панель (HTML/CSS/JS, вне Gradle, раздаётся Nginx)
+│   ├── README.md
 │   ├── css/style.css
-│   ├── js/                        # Модули JS (api, dashboard, job, run, users, login, profile, ai-models)
-│   ├── dashboard.html
+│   ├── js/                        # api.js, login.js, dashboard.js, run.js, job.js, profile.js, users.js, ai-models.js
 │   ├── index.html
-│   ├── job.html
 │   ├── login.html
-│   ├── profile.html
+│   ├── dashboard.html
 │   ├── run.html
-│   ├── users.html
-│   └── README.md
+│   ├── job.html
+│   ├── profile.html
+│   └── users.html
 │
-├── ai-gateway/                    # Интеграция с AI-провайдерами (эмбеддинги, модели)
+├── ai-gateway/                    # Интеграция с AI-провайдерами (чат, эмбеддинги, активная модель, smart-config)
 │   ├── build.gradle
-│   └── src/
-│       ├── main/java/com/webevaluator/ai/gateway/
-│       │   ├── AiGatewayConfig.java
-│       │   ├── exception/EmbeddingException.java
-│       │   ├── model/                # AiModelConfig, NewAiModel, TextKind
-│       │   └── service/              # AiModelService, EmbeddingService, ChatService, ActiveModelProvider
-│       └── test/java/
+│   └── src/main/java/com/webevaluator/ai/gateway/
+│       ├── AiGatewayConfig.java
+│       ├── exception/EmbeddingException.java
+│       ├── model/                 # AiModelConfig, EffectiveConfig, NewAiModel, TextKind
+│       └── service/               # ActiveModelProvider, AiModelService, ChatService, EmbeddingService, SmartConfigService
 │
-├── api/                           # REST-контроллеры и DTO
+├── api/                           # REST-контроллеры, DTO и обработка ошибок
 │   ├── build.gradle
-│   └── src/
-│       ├── main/java/com/webevaluator/api/
-│       │   ├── ApiConfig.java
-│       │   ├── controller/           # RunController, UserController, AiModelController, ArtifactController
-│       │   ├── dto/                  # JobResponse, RunRequest, RunResponse
-│       │   └── handler/GlobalExceptionHandler.java
-│       └── test/java/
+│   └── src/main/java/com/webevaluator/api/
+│       ├── ApiConfig.java
+│       ├── controller/            # AiModelController, ArtifactController, RagReindexController, RunController, UserController
+│       ├── dto/                   # JobResponse, RunRequest, RunResponse
+│       └── handler/GlobalExceptionHandler.java
 │
-├── app/                           # Точка входа Spring Boot (@EnableScheduling, порт 8080)
+├── app/                           # Точка входа Spring Boot, конфигурация и миграции
 │   ├── build.gradle
-│   └── src/
-│       ├── main/
-│       │   ├── java/com/webevaluator/app/
-│       │   │   ├── WebEvaluatorApplication.java
-│       │   │   └── config/JacksonConfig.java
-│       │   └── resources/
-│       │       ├── application.yml
-│       │       └── db/migration/     # Flyway: V1–V11
-│       │           ├── V1__init.sql
-│       │           ├── V2__domain_tables.sql
-│       │           ├── V3__make_user_id_nullable.sql
-│       │           ├── V4__auth_enhancements.sql
-│       │           ├── V5__add_comments_and_saved_jobs.sql
-│       │           ├── V6__add_seed_column.sql
-│       │           ├── V7__ai_models.sql
-│       │           ├── V8__make_dimension_nullable.sql
-│       │           ├── V9__ai_features_and_active_models.sql
-│       │           ├── V10__rag_foundation.sql
-│       │           └── V11__add_monkey_ai_scenario_type.sql
-│       └── test/java/
+│   └── src/main/
+│       ├── java/com/webevaluator/
+│       │   ├── WebEvaluatorApplication.java
+│       │   └── app/config/JacksonConfig.java
+│       └── resources/
+│           ├── application.yml
+│           └── db/migration/      # Flyway-миграции V1–V11
+│               ├── V1__init.sql
+│               ├── V2__domain_tables.sql
+│               ├── V3__make_user_id_nullable.sql
+│               ├── V4__auth_enhancements.sql
+│               ├── V5__add_comments_and_saved_jobs.sql
+│               ├── V6__add_seed_column.sql
+│               ├── V7__ai_models.sql
+│               ├── V8__make_dimension_nullable.sql
+│               ├── V9__ai_features_and_active_models.sql
+│               ├── V10__rag_foundation.sql
+│               └── V11__add_monkey_ai_scenario_type.sql
 │
 ├── auth/                          # JWT + API-ключи, аутентификация
-│   ├── build.gradle
 │   ├── README.md
-│   └── src/
-│       ├── main/java/com/webevaluator/auth/
-│       │   ├── AuthConfig.java
-│       │   ├── config/AuthSecurityConfig.java
-│       │   ├── controller/           # AuthController, ApiKeyController
-│       │   ├── dto/                  # LoginRequest, TokenResponse, ApiKeyResponse
-│       │   ├── init/AdminInitializer.java
-│       │   ├── repository/           # UserRepository, ApiKeyRepository, RefreshTokenRepository, CredentialRepository
-│       │   ├── security/             # JwtAuthenticationFilter, JwtTokenProvider, ApiKeyAuthenticationFilter
-│       │   └── service/ApiKeyService.java
-│       └── test/java/
+│   ├── build.gradle
+│   └── src/main/java/com/webevaluator/auth/
+│       ├── AuthConfig.java
+│       ├── config/AuthSecurityConfig.java
+│       ├── controller/            # ApiKeyController, AuthController
+│       ├── dto/                   # ApiKeyResponse, LoginRequest, TokenResponse
+│       ├── init/AdminInitializer.java
+│       ├── repository/            # ApiKeyRepository, CredentialRepository, RefreshTokenRepository, UserRepository
+│       ├── security/              # ApiKeyAuthenticationFilter, JwtAuthenticationFilter, JwtTokenProvider
+│       └── service/ApiKeyService.java
 │
 ├── core/                          # Ядро: доменные модели, интерфейсы, репозитории
 │   ├── build.gradle
 │   └── src/
 │       ├── main/java/com/webevaluator/core/
 │       │   ├── CoreConfig.java
-│       │   ├── domain/               # User, Job, Report, Scenario, AiModel, ApiKey, Credential, CredentialType, SavedJob, RefreshToken, Role, FileMeta, UserActiveAiModel
+│       │   ├── domain/            # AiModel, ApiKey, Credential, CredentialType, FileMeta, Job, JobStatus, RagReindexStatus, RefreshToken, Report, Role, SavedJob, Scenario, ScenarioType, User, UserActiveAiModel
 │       │   ├── exception/SecurityPolicyViolationException.java
-│       │   ├── repository/           # AiModelRepository, SavedJobRepository, ScenarioRepository, UserActiveAiModelRepository, FileRepository
-│       │   ├── scenario/             # ScenarioEngine, ScenarioContext, ScenarioResult, ScenarioStep
-│       │   ├── security/             # UrlSecurityPolicy, EncryptionService
-│       │   └── storage/              # ArtifactUploader, VectorRecord, VectorStorageRepository
-│       └── test/java/
+│       │   ├── repository/        # AiModelRepository, FileRepository, RagReindexStatusRepository, SavedJobRepository, ScenarioRepository, UserActiveAiModelRepository
+│       │   ├── scenario/          # ScenarioContext, ScenarioEngine, ScenarioResult, ScenarioStep
+│       │   ├── security/          # EncryptionService, UrlSecurityPolicy
+│       │   └── storage/           # ArtifactUploader, VectorRecord, VectorStorageRepository
+│       └── test/java/com/webevaluator/core/domain/
+│           ├── JobTest.java
+│           └── UserTest.java
 │
-├── crawler/                       # Обход страниц (web crawling)
+├── crawler/                       # Заготовка модуля обхода страниц
 │   ├── build.gradle
-│   └── src/
-│       ├── main/java/com/webevaluator/crawler/CrawlerConfig.java
-│       └── test/java/
+│   └── src/main/java/com/webevaluator/crawler/CrawlerConfig.java
 │
-├── credentials/                   # Модуль управления учётными данными
-│   ├── build.gradle
+├── credentials/                   # DTO эфемерных учётных данных
 │   ├── README.md
+│   ├── build.gradle
 │   └── src/main/java/com/webevaluator/credentials/
 │       ├── Credential.java
 │       └── CredentialType.java
 │
-├── gradle/wrapper/                # Gradle wrapper
+├── gradle/wrapper/                # Gradle wrapper (Gradle 9.7.1)
 │   ├── gradle-wrapper.jar
 │   └── gradle-wrapper.properties
 │
-├── oracle/                        # Валидация результатов тестирования
+├── oracle/                        # Заготовка модуля валидации результатов
 │   ├── build.gradle
-│   └── src/
-│       ├── main/java/com/webevaluator/oracle/OracleConfig.java
-│       └── test/java/
+│   └── src/main/java/com/webevaluator/oracle/OracleConfig.java
 │
-├── orchestrator/                  # Оркестрация: жизненный цикл задач, планировщик, воркеры
-│   ├── build.gradle
+├── orchestrator/                  # Оркестрация задач, RAG/переиндексация и движок MONKEY_AI
 │   ├── README.md
+│   ├── build.gradle
 │   └── src/
 │       ├── main/java/com/webevaluator/orchestrator/
 │       │   ├── OrchestratorConfig.java
 │       │   ├── recovery/StaleJobRecovery.java
 │       │   ├── repository/JobRepository.java
-│       │   ├── scenario/ScenarioRegistry.java
+│       │   ├── scenario/
+│       │   │   ├── MonkeyAiDuringRunHook.java
+│       │   │   ├── MonkeyAiScenarioEngine.java   # бин monkey_aiScenarioEngine (ScenarioType.MONKEY_AI)
+│       │   │   └── ScenarioRegistry.java
 │       │   ├── scheduler/JobScheduler.java
-│       │   ├── service/              # JobService, FileMetaService, RagIndexService, RagTextBuilder
+│       │   ├── service/           # FileMetaService, JobService, PostRunService, RagIndexService, RagReindexService, RagTextBuilder
 │       │   └── worker/JobWorker.java
-│       └── test/java/
+│       └── test/java/com/webevaluator/orchestrator/
+│           ├── recovery/StaleJobRecoveryTest.java
+│           ├── service/JobServiceTest.java
+│           └── worker/JobWorkerTest.java
 │
-├── reporting/                     # Хранение отчётов (S3/MinIO)
-│   ├── build.gradle
+├── reporting/                     # Отчёты, S3-артефакты и векторное хранилище в S3
 │   ├── README.md
+│   ├── README.old
+│   ├── build.gradle
 │   └── src/
 │       ├── main/java/com/webevaluator/reporting/
 │       │   ├── ReportingConfig.java
 │       │   ├── config/S3Config.java
 │       │   ├── repository/ReportRepository.java
-│       │   └── service/              # ReportService, ArtifactStorageService, S3JsonVectorStorage
-│       └── test/java/
+│       │   └── service/           # ArtifactStorageService, ReportService, S3JsonVectorStorage
+│       └── test/java/com/webevaluator/reporting/service/ReportServiceTest.java
 │
-├── scenario-ai/                   # AI-driven сценарии (конфигурация)
+├── scenario-ai/                   # Конфигурация AI-сценариев (движка пока нет)
 │   ├── build.gradle
-│   └── src/
-│       ├── main/java/com/webevaluator/scenario/ai/AiScenarioConfig.java
-│       └── test/java/
+│   └── src/main/java/com/webevaluator/scenario/ai/AiScenarioConfig.java
 │
-├── scenario-bdd/                  # BDD-сценарии (закомментирован в settings.gradle)
-│   ├── build.gradle
+├── scenario-bdd/                  # BDD-сценарии (модуль отключён в settings.gradle)
 │   ├── README.md
-│   └── src/
-│       ├── main/java/com/webevaluator/scenario/bdd/
-│       │   ├── BddScenarioConfig.java
-│       │   ├── BddScenarioEngine.java
-│       │   └── BddScenarioStep.java
-│       └── test/java/
-│
-├── scenario-exploratory/          # Exploratory-сценарии (BFS)
 │   ├── build.gradle
-│   └── src/
-│       ├── main/java/com/webevaluator/scenario/exploratory/
-│       │   ├── ExploratoryScenarioConfig.java
-│       │   └── ExploratoryScenarioStep.java
-│       └── test/java/
+│   └── src/main/java/com/webevaluator/scenario/bdd/
+│       ├── BddScenarioConfig.java
+│       ├── BddScenarioEngine.java   # реализация закомментирована
+│       └── BddScenarioStep.java
 │
-├── scenario-monkey/               # Monkey-тестирование (хаотичное) — ЕДИНСТВЕННЫЙ реализованный ScenarioEngine
+├── scenario-exploratory/          # Конфигурация и шаг Exploratory-сценариев (движка нет)
 │   ├── build.gradle
+│   └── src/main/java/com/webevaluator/scenario/exploratory/
+│       ├── ExploratoryScenarioConfig.java
+│       └── ExploratoryScenarioStep.java
+│
+├── scenario-monkey/               # Monkey-тестирование — реализованный движок MONKEY
 │   ├── README.md
+│   ├── build.gradle
 │   └── src/
 │       ├── main/java/com/webevaluator/scenario/monkey/
+│       │   ├── DuringRunHook.java
 │       │   ├── MonkeyConfig.java
 │       │   ├── MonkeyScenarioConfig.java
 │       │   ├── MonkeyScenarioEngine.java
-│       │   ├── MonkeyAiScenarioEngine.java
 │       │   └── MonkeyScenarioStep.java
-│       └── test/java/
+│       └── test/java/com/webevaluator/scenario/monkey/MonkeyScenarioEngineTest.java
 │
-├── security/                      # Безопасность: URL-политики
-│   ├── build.gradle
+├── security/                      # URL-политики безопасности
 │   ├── README.md
+│   ├── build.gradle
 │   └── src/
 │       ├── main/java/com/webevaluator/security/DefaultUrlSecurityPolicy.java
-│       └── test/java/
+│       └── test/java/com/webevaluator/security/DefaultUrlSecurityPolicyTest.java
 │
-├── ui-actions/                    # Обёртка Playwright для управления браузером
-│   ├── build.gradle
+├── ui-actions/                    # Обёртка Playwright, применение учётных данных, dHash
 │   ├── README.md
+│   ├── build.gradle
 │   └── src/
 │       ├── main/java/com/webevaluator/
 │       │   ├── ui/actions/UiActionsConfig.java
-│       │   └── uiactions/            # PlaywrightActions, CredentialApplier, PageError, NetworkError
-│       ├── main/resources/
-│       └── test/
-│           ├── java/
-│           └── resources/test-page.html
+│       │   └── uiactions/         # CredentialApplier, ImageDHash, NetworkError, PageError, PlaywrightActions
+│       ├── test/java/com/webevaluator/uiactions/PlaywrightActionsTest.java
+│       └── test/resources/test-page.html
 │
-├── .github/workflows/ci.yml       # GitHub Actions CI/CD
+├── .github/workflows/ci.yml       # GitHub Actions: деплой на Timeweb
 ├── .gitattributes
 ├── .gitignore
-├── AGENTS.md                      # Правила проекта
-├── build.gradle                   # Корневой build (настройка toolchain Java 21, -parameters)
-├── docker-compose.yml             # Docker-контейнеры (PostgreSQL, S3)
-├── Dockerfile                     # Docker-образ для развёртывания
-├── GIGACODE.md                    # Подробное руководство по репозиторию
+├── AGENTS.md                      # Инструкции для агентов
+├── build.gradle                   # Корневая сборка (Java 21, -parameters, JUnit Platform)
+├── docker-compose.yml             # PostgreSQL + приложение
+├── Dockerfile                     # Сборка bootJar и рантайм-образ с Playwright
+├── GIGACODE.md                    # Руководство по репозиторию (частично устарело)
 ├── gradle.properties              # Версии зависимостей
-├── gradlew / gradlew.bat          # Gradle wrapper
-├── HELP.md
-├── README.md
-├── run.json
-└── settings.gradle                # Объявление всех модулей
+├── gradlew / gradlew.bat          # Скрипты Gradle wrapper
+├── HELP.md                        # Шаблонная справка Spring Initializr (игнорируется git)
+├── PROJECT_STRUCTURE.md           # Этот файл
+├── README.md                      # Пустой
+├── run.json                       # Пример JSON-запроса
+└── settings.gradle                # Подключение 15 модулей; scenario-bdd закомментирован
 ```
+
+Служебные каталоги `.gigacode/` и `.gigaide/` (артефакты инструментов и IDE) в структуру кода приложения не входят.
 
 ## Краткое описание модулей
 
 | Категория | Модули | Назначение |
 |---|---|---|
-| **Ядро** | `app`, `core`, `api`, `security` | Точка входа, доменные модели, REST-контроллеры, URL-политики |
-| **Аутентификация** | `auth`, `credentials` | JWT, API-ключи, учётные данные |
-| **Оркестрация** | `orchestrator`, `reporting` | Управление задачами, планировщик, хранение отчётов (S3) |
-| **Сценарии** | `scenario-monkey`, `scenario-bdd`, `scenario-exploratory`, `scenario-ai` | Движки выполнения тестов |
-| **Инфраструктура** | `ui-actions`, `crawler`, `ai-gateway`, `oracle` | Playwright, обход страниц, AI-интеграция, валидация |
-| **Frontend** | `admin-ui/` | Статическая админ-панель (HTML/JS, Nginx на сервере) |
+| **Ядро** | `app`, `core`, `api`, `security` | Точка входа и конфигурация Spring Boot, доменные сущности и интерфейсы, REST-контроллеры/DTO, URL-политики |
+| **Аутентификация** | `auth`, `credentials` | JWT, API-ключи, создание администратора; DTO эфемерных учётных данных |
+| **Оркестрация** | `orchestrator`, `reporting` | Жизненный цикл задач, планировщик, воркер, движок `MONKEY_AI`, RAG и переиндексация; отчёты, S3-артефакты и векторное хранилище |
+| **Сценарии** | `scenario-monkey`, `scenario-exploratory`, `scenario-ai`, `scenario-bdd` | Реализован `MonkeyScenarioEngine` (`MONKEY`); `scenario-exploratory` и `scenario-ai` содержат только конфигурацию/шаги; `scenario-bdd` отключён в `settings.gradle` |
+| **Инфраструктура** | `ui-actions`, `crawler`, `ai-gateway`, `oracle` | Playwright-обёртка, кредитные данные и dHash; заготовки `crawler`/`oracle`; интеграция с AI-провайдерами |
+| **Frontend** | `admin-ui/` | Статическая админ-панель (HTML/CSS/JS, раздаётся Nginx по `/admin/`) |
+
+## Важные особенности структуры
+
+- `ScenarioRegistry` ищет движок по имени бина `<scenarioType.name().toLowerCase()>ScenarioEngine`. Сейчас движки есть только для `MONKEY` (`MonkeyScenarioEngine` в `scenario-monkey`) и `MONKEY_AI` (`MonkeyAiScenarioEngine` в `orchestrator`).
+- Для `EXPLORATORY`, `AI_DRIVEN` и `BDD` реализаций `ScenarioEngine` нет — соответствующие задачи завершаются ошибкой `No engine for scenario type`.
+- В `core` есть JPA-сущность `com.webevaluator.core.domain.Credential` (таблица `credentials`, используется `CredentialRepository` в `auth`), а модуль `credentials` содержит одноимённый DTO `com.webevaluator.credentials.Credential` для эфемерных учётных данных в `Job.credential_data`.
+- Подклассы шагов сценариев должны быть вручную зарегистрированы как Jackson-подтипы в `app/src/main/java/com/webevaluator/app/config/JacksonConfig.java` (сейчас `MonkeyScenarioStep` и `ExploratoryScenarioStep`).
+- `PlaywrightActionsTest` в `ui-actions` исключён из Gradle-задачи `test` в `ui-actions/build.gradle`, поэтому `./gradlew build` его не запускает.
