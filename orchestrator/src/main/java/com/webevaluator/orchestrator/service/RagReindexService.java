@@ -42,6 +42,8 @@ public class RagReindexService {
     private final FileRepository fileRepository;
     private final RagReindexStatusRepository statusRepository;
     private final UserRepository userRepository;
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager em;
 
     public record StartResult(boolean started, String message) {}
 
@@ -53,12 +55,11 @@ public class RagReindexService {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
-        RagReindexStatus status = statusRepository.findById(user.getId()).orElse(null);
-        if (status != null && "RUNNING".equals(status.getStatus())) {
+        RagReindexStatus existing = statusRepository.findById(user.getId()).orElse(null);
+        if (existing != null && "RUNNING".equals(existing.getStatus())) {
             return new StartResult(false, "Переиндексация уже выполняется");
         }
 
-        // Проверим наличие активной Embedding-модели
         AiModelConfig cfg;
         try {
             cfg = activeModelProvider.getActiveModelConfig(username);
@@ -66,15 +67,29 @@ public class RagReindexService {
             return new StartResult(false, e.getMessage());
         }
 
-        RagReindexStatus fresh = RagReindexStatus.builder()
-                .user(user)
-                .status("RUNNING")
-                .modelSlug(cfg.slug())
-                .processed(0)
-                .total(0)
-                .startedAt(OffsetDateTime.now())
-                .build();
-        statusRepository.save(fresh);
+        RagReindexStatus target;
+        if (existing != null) {
+            // Строка уже есть (COMPLETED/FAILED): обновляем её in-place,
+            // чтобы Hibernate не пытался вставить вторую сущность с тем же ID
+            existing.setStatus("RUNNING");
+            existing.setModelSlug(cfg.slug());
+            existing.setProcessed(0);
+            existing.setTotal(0);
+            existing.setError(null);
+            existing.setStartedAt(OffsetDateTime.now());
+            existing.setFinishedAt(null);
+            target = existing;
+        } else {
+            target = RagReindexStatus.builder()
+                    .user(user)          // userId заполнится через @MapsId — НЕ задавайте его вручную
+                    .status("RUNNING")
+                    .modelSlug(cfg.slug())
+                    .processed(0)
+                    .total(0)
+                    .startedAt(OffsetDateTime.now())
+                    .build();
+        }
+        statusRepository.save(target);
 
         CompletableFuture.runAsync(() -> doReindex(user, cfg));
         return new StartResult(true, null);
