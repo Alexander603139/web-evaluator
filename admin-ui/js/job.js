@@ -55,25 +55,23 @@
         if (data.requestParams) {
             document.getElementById('config-block').style.display = 'block';
             try {
-                // Красиво форматируем JSON перед вставкой
                 const parsed = JSON.parse(data.requestParams);
                 document.getElementById('job-config-pre').textContent = JSON.stringify(parsed, null, 2);
-            } catch(e) {
+            } catch (e) {
                 document.getElementById('job-config-pre').textContent = data.requestParams;
             }
         }
 
-        // 2. Артефакты
+        // 2.1. Артефакты (ссылка на HTML-отчёт)
         if (data.report && data.report.artifacts && data.report.artifacts.htmlReport) {
             const link = document.getElementById('html-report-link');
-            // Ссылка ведет на наш API, который проксирует и делает редирект на S3
             link.href = '/api/v1/runs/' + jobId + '/report.html';
             document.getElementById('artifacts-block').style.display = 'block';
         } else {
             document.getElementById('artifacts-block').style.display = 'none';
         }
 
-        // 3. Сводка и шаги
+        // 3. Сводка
         if (data.report && data.report.summary) {
             document.getElementById('summary-block').style.display = 'block';
             document.getElementById('sum-total').textContent = data.report.summary.totalSteps || 0;
@@ -82,6 +80,7 @@
             document.getElementById('sum-seed').textContent = data.report.summary.seed || '—';
         }
 
+        // 4. Шаги
         const tbody = document.getElementById('steps-body');
         tbody.innerHTML = '';
         const screenshotsGrid = document.getElementById('screenshots-grid');
@@ -94,19 +93,21 @@
 
                 let actionText = step.action || '';
                 if (step.target) actionText += ' → ' + step.target;
-                if (step.gherkinLine) actionText = step.gherkinLine; // Для BDD
+                if (step.gherkinLine) actionText = step.gherkinLine;
                 if (!actionText && step.errors && step.errors.length > 0) actionText = 'Ошибка';
 
                 let actionBadge = '';
-            if (step.action === 'visual_audit') {
-                if (step.status === 'failed') {
-                    actionBadge = ' <span class="badge" style="background: rgba(139,92,246,0.15); color: #8B5CF6; border-color: rgba(139,92,246,0.3);">VLM / UI-баг</span>';
-                } else if (step.status === 'passed') {
-                    actionBadge = ' <span class="badge" style="background: rgba(62,207,142,0.15); color: #3ECF8E; border-color: rgba(62,207,142,0.3);">VLM OK</span>';
-                } else {
-                    actionBadge = ' <span class="badge">VLM skipped</span>';
+                if (step.action === 'visual_audit') {
+                    if (step.status === 'failed') {
+                        actionBadge = ' <span class="badge" style="background: rgba(139,92,246,0.15); color: #8B5CF6; border-color: rgba(139,92,246,0.3);">VLM / UI-баг</span>';
+                    } else if (step.status === 'passed') {
+                        actionBadge = ' <span class="badge" style="background: rgba(62,207,142,0.15); color: #3ECF8E; border-color: rgba(62,207,142,0.3);">VLM OK</span>';
+                    } else {
+                        actionBadge = ' <span class="badge">VLM skipped</span>';
+                    }
+                } else if (step.action === 'loop_breaker') {
+                    actionBadge = ' <span class="badge" style="background: rgba(245,158,11,0.15); color: #F59E0B; border-color: rgba(245,158,11,0.3);">Loop Breaker</span>';
                 }
-            } else if (step.action === 'loop_breaker') {
 
                 let inputValueHtml = '';
                 if (step.inputValue) {
@@ -129,7 +130,6 @@
         `;
                 tbody.appendChild(tr);
 
-                // Собираем скриншоты
                 if (step.screenshotUrl) {
                     hasScreenshots = true;
                     const div = document.createElement('div');
@@ -154,7 +154,7 @@
             document.getElementById('screenshots-block').style.display = 'none';
         }
 
-        // 3.5. AI-конфигурация (если есть configSource)
+        // 5. AI-конфигурация (если есть configSource)
         const summary = data.report && data.report.summary;
         if (summary && summary.configSource) {
             const aiMetaBlock = document.getElementById('ai-meta-block');
@@ -203,9 +203,8 @@
                 document.getElementById('ai-summary-block').style.display = 'none';
             }
         }
-        }
 
-        // 4. Автообновление, если задача еще в процессе
+        // 6. Автообновление, если задача ещё в процессе
         if (data.status === 'PENDING' || data.status === 'RUNNING') {
             refreshTimer = setTimeout(loadData, 3000);
         }
@@ -217,7 +216,7 @@
             const data = await window.wev.api.getRun(jobId);
             renderJob(data);
         } catch (err) {
-            if (err.status === 401) return; // редирект
+            if (err.status === 401) return;
             window.wev.showMessage(msg, err.message || 'Не удалось загрузить данные задачи', 'error');
         }
     }
