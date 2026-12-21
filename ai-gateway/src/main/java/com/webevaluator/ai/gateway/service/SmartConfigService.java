@@ -43,6 +43,7 @@ public class SmartConfigService {
         - fuzzValues: 1-3 values per field. Mix valid edge cases (emojis, RTL, long strings)
           and malicious values (SQLi, XSS, special chars). Keys should be field name/placeholder from the signature.
         - "reasoning" MUST be written in Russian, 1-3 sentences.
+        Return ONLY the raw JSON object. Do NOT wrap it in markdown code fences (```json ... ```). No prose, no explanations.
         """;
 
     public EffectiveConfig plan(
@@ -59,7 +60,8 @@ public class SmartConfigService {
                 wantWeights, wantFuzz);
         String raw = chatService.chatJson(llmConfig, SYSTEM_PROMPT, userPrompt);
         try {
-            EffectiveConfig ec = objectMapper.readValue(raw, EffectiveConfig.class);
+            String cleaned = stripCodeFences(raw);
+            EffectiveConfig ec = objectMapper.readValue(cleaned, EffectiveConfig.class);
             log.info("LLM pre-run plan: weights={}, blacklist={}, fuzz fields={}, reasoning={}",
                     ec.weights(), ec.blacklistSelectors() != null ? ec.blacklistSelectors().size() : 0,
                     ec.fuzzValues() != null ? ec.fuzzValues().size() : 0, ec.reasoning());
@@ -67,6 +69,18 @@ public class SmartConfigService {
         } catch (Exception e) {
             throw new EmbeddingException("Не удалось распарсить JSON от LLM: " + e.getMessage(), e);
         }
+    }
+
+    private String stripCodeFences(String s) {
+        if (s == null) return null;
+        String t = s.trim();
+        // ```json\n...\n```  или  ```\n...\n```
+        if (t.startsWith("```")) {
+            int firstNl = t.indexOf('\n');
+            if (firstNl > 0) t = t.substring(firstNl + 1);
+            if (t.endsWith("```")) t = t.substring(0, t.length() - 3);
+        }
+        return t.trim();
     }
 
     private String buildUserPrompt(String pageSignature, String comment, List<String> ragExamples,
