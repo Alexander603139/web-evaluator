@@ -13,4 +13,9 @@ public class ScenarioResult {
     private boolean goalAchieved;
     private Long seed;
     private List<ScenarioStep> steps;
+
+    private String pageSignature;               // <--- новое (JSON страницы)
+    private String configSource;                // <--- новое (SEED_REPLAY|AI_WITH_RAG|AI_ZERO_SHOT|RAG_DIRECT_MATCH|DEFAULT_SAFE)
+    private List<String> ragReferenceJobIds;    // <--- новое (id RAG-примеров)
+    private String effectiveConfig;             // <--- новое (JSON эффективного конфига + reasonin
 }

@@ -42,6 +42,10 @@ public class JobResponse {
         private boolean goalAchieved;
         private String seed;
         private String configUsed; // Для отображения "оригинального" конфига
+        private String pageSignature;             // <--- новое
+        private String configSource;              // <--- новое
+        private List<String> ragReferenceJobIds;  // <--- новое
+        private String effectiveConfig;           // <--- новое
     }
 
     @Data

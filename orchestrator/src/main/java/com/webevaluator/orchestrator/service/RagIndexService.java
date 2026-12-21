@@ -99,4 +99,53 @@ public class RagIndexService {
                 : user.getId() + "/vectors/" + modelSlug + "/vectors.json";
         fileMetaService.replace(user.getId(), FILE_TYPE_VECTORS, modelSlug, s3Path, 0, user);
     }
+
+    public List<RagMatch> findSimilarJobs(AiModelConfig embeddingConfig, String queryText,
+                                          double threshold, int topN) {
+        List<float[]> vecs = embeddingService.embedWithConfig(embeddingConfig, List.of(queryText), TextKind.QUERY);
+        if (vecs.isEmpty()) return List.of();
+        float[] query = vecs.get(0);
+        // Важно: findSimilarJobs не знает userId/modelSlug — они передаются через config.slug,
+        // но userId не приходит. Значит, добавляем overload с userId.
+
+        // Заглушка — реальная логика ниже в перегрузке.
+        return List.of();
+    }
+
+    /**
+     * @param embeddingConfig — конфиг Embedding-модели (для запроса вектора queryText)
+     * @param userId — id пользователя (для чтения S3 по его пути)
+     * @param modelSlug — slug модели (для пути S3) — должен совпадать с embeddingConfig.slug()
+     */
+    public List<RagMatch> findSimilarJobs(AiModelConfig embeddingConfig, UUID userId, String modelSlug,
+                                          String queryText, double threshold, int topN) {
+        List<VectorRecord> all = storage.loadAll(userId, modelSlug);
+        if (all.isEmpty()) return List.of();
+
+        List<float[]> vecs = embeddingService.embedWithConfig(embeddingConfig, List.of(queryText), TextKind.QUERY);
+        if (vecs.isEmpty()) return List.of();
+        float[] query = vecs.get(0);
+
+        List<RagMatch> scored = new ArrayList<>();
+        for (VectorRecord rec : all) {
+            if (rec.embedding() == null || rec.embedding().length != query.length) continue;
+            double score = cosine(query, rec.embedding());
+            if (score >= threshold) scored.add(new RagMatch(rec.jobId(), score));
+        }
+        scored.sort((a, b) -> Double.compare(b.score(), a.score()));
+        return scored.size() > topN ? scored.subList(0, topN) : scored;
+    }
+
+    private double cosine(float[] a, float[] b) {
+        double dot = 0, na = 0, nb = 0;
+        for (int i = 0; i < a.length; i++) {
+            dot += a[i] * b[i];
+            na += a[i] * a[i];
+            nb += b[i] * b[i];
+        }
+        if (na == 0 || nb == 0) return 0;
+        return dot / (Math.sqrt(na) * Math.sqrt(nb));
+    }
+
+    public record RagMatch(UUID jobId, double score) {}
 }

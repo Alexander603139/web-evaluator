@@ -51,6 +51,7 @@ public class JobWorker {
                     .scenarioConfig(job.getRequestParams())
                     .credential(job.getCredential())
                     .artifactUploader(artifactUploader)
+                    .username(job.getUser() != null ? job.getUser().getUsername() : null)
                     .build();
 
             ScenarioResult result = engine.execute(context);
@@ -65,7 +66,7 @@ public class JobWorker {
             String htmlUrl = artifactStorageService.generateHtmlReport(job, summaryJson, stepsJson);
             artifacts.put("htmlReport", htmlUrl);
 
-            reportService.saveReport(job, result, result.getSteps(), artifacts);
+            reportService.saveReport(job, result, result.getSteps(), artifacts, result.getPageSignature());
 
             job.setStatus(result.isGoalAchieved() ? JobStatus.SUCCESS : JobStatus.FAILED);
             job.setFinishedAt(OffsetDateTime.now());

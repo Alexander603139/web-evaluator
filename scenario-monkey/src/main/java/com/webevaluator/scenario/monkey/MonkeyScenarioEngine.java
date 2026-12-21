@@ -33,7 +33,10 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
     @Override
     public ScenarioResult execute(ScenarioContext context) {
         PlaywrightActions playwright = new PlaywrightActions();
-        MonkeyConfig config = parseConfig(context.getScenarioConfig());
+        String cfgJson = context.getEffectiveConfig() != null
+                ? context.getEffectiveConfig()
+                : context.getScenarioConfig();
+        MonkeyConfig config = parseConfig(cfgJson);
 
         // Применяем таймаут из конфига
         playwright.setTimeouts(config.getElementTimeoutMs(), config.getNavigationTimeoutMs());
@@ -186,7 +189,7 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
 
                 if (!inputs.isEmpty()) {
                     target = inputs.get(random.nextInt(inputs.size()));
-                    playwright.type(target, playwright.generateRandomText());
+                    playwright.type(target, pickFuzzValue(config, random, playwright));
                     if (random.nextBoolean()) playwright.pressEnter();
 
                     recentTargets.add(target);
@@ -247,5 +250,14 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
             log.warn("Failed to parse config: {}", e.getMessage());
             return new MonkeyConfig();
         }
+    }
+
+    private String pickFuzzValue(MonkeyConfig config, Random random, PlaywrightActions playwright) {
+        if (config.getFuzzValues() != null && !config.getFuzzValues().isEmpty()) {
+            List<String> all = new ArrayList<>();
+            config.getFuzzValues().values().forEach(all::addAll);
+            if (!all.isEmpty()) return all.get(random.nextInt(all.size()));
+        }
+        return playwright.generateRandomText();
     }
 }

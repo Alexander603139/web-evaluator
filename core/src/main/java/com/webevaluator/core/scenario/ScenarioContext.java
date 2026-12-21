@@ -16,4 +16,6 @@ public class ScenarioContext {
     private String scenarioConfig; // JSON с параметрами
     private Credential credential;
     private ArtifactUploader artifactUploader;
+    private String username;          // <--- новое (для вызова Embedding/LLM)
+    private String effectiveConfig;   // <--- новое (runtime-конфиг от Pre-run, если есть)
 }

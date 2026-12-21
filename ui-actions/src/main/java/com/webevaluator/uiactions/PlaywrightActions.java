@@ -52,6 +52,39 @@ public class PlaywrightActions implements AutoCloseable {
         );
     }
 
+    public String collectPageSignature() {
+        try {
+            Object res = page.evaluate("""
+                () => {
+                    const inputs = document.querySelectorAll('input, select, textarea').length;
+                    const buttons = document.querySelectorAll('button, [role="button"]').length;
+                    const links = document.querySelectorAll('a').length;
+                    const forms = document.querySelectorAll('form').length;
+                    const interactiveTexts = Array.from(document.querySelectorAll('button, a, label'))
+                        .map(el => (el.innerText || el.getAttribute('aria-label') || '').trim())
+                        .filter(t => t.length > 0 && t.length < 60)
+                        .slice(0, 40);
+                    const fields = Array.from(document.querySelectorAll('input, textarea')).slice(0, 20).map(el => ({
+                        name: el.getAttribute('name') || '',
+                        placeholder: el.getAttribute('placeholder') || '',
+                        type: (el.getAttribute('type') || el.tagName).toLowerCase()
+                    }));
+                    return JSON.stringify({
+                        title: document.title || '',
+                        url: location.href,
+                        inputs, buttons, links, forms,
+                        interactiveTexts,
+                        fields
+                    });
+                }
+            """);
+            return res != null ? res.toString() : null;
+        } catch (Exception e) {
+            log.warn("Failed to collect page signature: {}", e.getMessage());
+            return null;
+        }
+    }
+
     //    public void navigate(String url) { page.navigate(url); }
     public void navigate(String url) {
         page.navigate(url, new Page.NavigateOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED));

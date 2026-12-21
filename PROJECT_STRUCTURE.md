@@ -21,7 +21,7 @@ web_evaluator/
 │       │   ├── AiGatewayConfig.java
 │       │   ├── exception/EmbeddingException.java
 │       │   ├── model/                # AiModelConfig, NewAiModel, TextKind
-│       │   └── service/              # AiModelService, EmbeddingService, ActiveModelProvider
+│       │   └── service/              # AiModelService, EmbeddingService, ChatService, ActiveModelProvider
 │       └── test/java/
 │
 ├── api/                           # REST-контроллеры и DTO
@@ -43,7 +43,7 @@ web_evaluator/
 │       │   │   └── config/JacksonConfig.java
 │       │   └── resources/
 │       │       ├── application.yml
-│       │       └── db/migration/     # Flyway: V1–V8
+│       │       └── db/migration/     # Flyway: V1–V11
 │       │           ├── V1__init.sql
 │       │           ├── V2__domain_tables.sql
 │       │           ├── V3__make_user_id_nullable.sql
@@ -51,7 +51,10 @@ web_evaluator/
 │       │           ├── V5__add_comments_and_saved_jobs.sql
 │       │           ├── V6__add_seed_column.sql
 │       │           ├── V7__ai_models.sql
-│       │           └── V8__make_dimension_nullable.sql
+│       │           ├── V8__make_dimension_nullable.sql
+│       │           ├── V9__ai_features_and_active_models.sql
+│       │           ├── V10__rag_foundation.sql
+│       │           └── V11__add_monkey_ai_scenario_type.sql
 │       └── test/java/
 │
 ├── auth/                          # JWT + API-ключи, аутентификация
@@ -74,12 +77,12 @@ web_evaluator/
 │   └── src/
 │       ├── main/java/com/webevaluator/core/
 │       │   ├── CoreConfig.java
-│       │   ├── domain/               # User, Job, Report, Scenario, AiModel, ApiKey, Credential, SavedJob, RefreshToken, Role
+│       │   ├── domain/               # User, Job, Report, Scenario, AiModel, ApiKey, Credential, CredentialType, SavedJob, RefreshToken, Role, FileMeta, UserActiveAiModel
 │       │   ├── exception/SecurityPolicyViolationException.java
-│       │   ├── repository/           # AiModelRepository, SavedJobRepository, ScenarioRepository, UserActiveAiModelRepository
+│       │   ├── repository/           # AiModelRepository, SavedJobRepository, ScenarioRepository, UserActiveAiModelRepository, FileRepository
 │       │   ├── scenario/             # ScenarioEngine, ScenarioContext, ScenarioResult, ScenarioStep
 │       │   ├── security/             # UrlSecurityPolicy, EncryptionService
-│       │   └── storage/ArtifactUploader.java
+│       │   └── storage/              # ArtifactUploader, VectorRecord, VectorStorageRepository
 │       └── test/java/
 │
 ├── crawler/                       # Обход страниц (web crawling)
@@ -115,7 +118,7 @@ web_evaluator/
 │       │   ├── repository/JobRepository.java
 │       │   ├── scenario/ScenarioRegistry.java
 │       │   ├── scheduler/JobScheduler.java
-│       │   ├── service/JobService.java
+│       │   ├── service/              # JobService, FileMetaService, RagIndexService, RagTextBuilder
 │       │   └── worker/JobWorker.java
 │       └── test/java/
 │
@@ -127,7 +130,7 @@ web_evaluator/
 │       │   ├── ReportingConfig.java
 │       │   ├── config/S3Config.java
 │       │   ├── repository/ReportRepository.java
-│       │   └── service/              # ReportService, ArtifactStorageService
+│       │   └── service/              # ReportService, ArtifactStorageService, S3JsonVectorStorage
 │       └── test/java/
 │
 ├── scenario-ai/                   # AI-driven сценарии (конфигурация)
@@ -162,6 +165,7 @@ web_evaluator/
 │       │   ├── MonkeyConfig.java
 │       │   ├── MonkeyScenarioConfig.java
 │       │   ├── MonkeyScenarioEngine.java
+│       │   ├── MonkeyAiScenarioEngine.java
 │       │   └── MonkeyScenarioStep.java
 │       └── test/java/
 │

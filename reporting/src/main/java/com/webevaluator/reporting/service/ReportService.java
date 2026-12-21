@@ -22,6 +22,25 @@ public class ReportService {
     private final ObjectMapper objectMapper;
 
     @Transactional
+    public Report saveReport(Job job, Object summary, Object steps, Map<String, Object> artifacts, String pageSignature) {
+        try {
+            String summaryJson = objectMapper.writeValueAsString(summary);
+            String stepsJson = objectMapper.writeValueAsString(steps);
+            String artifactsJson = objectMapper.writeValueAsString(artifacts != null ? artifacts : Map.of());
+
+            Report report = reportRepository.findById(job.getId()).orElse(new Report());
+            report.setJob(job);
+            report.setSummary(summaryJson);
+            report.setSteps(stepsJson);
+            report.setArtifacts(artifactsJson);
+            report.setPageSignature(pageSignature);  // <--- новое
+            return reportRepository.save(report);
+        } catch (JsonProcessingException e) { throw new RuntimeException(e); }
+    }
+
+    // старый метод оставить (для обратной совместимости)
+
+    @Transactional
     public Report saveReport(Job job, Object summary, Object steps, Map<String, Object> artifacts) {
         try {
             String summaryJson = objectMapper.writeValueAsString(summary);

@@ -35,29 +35,24 @@ public class EmbeddingService {
     private final ExecutorService executor = Executors.newFixedThreadPool(MAX_CONCURRENCY);
 
     public List<float[]> embed(String username, List<String> texts, TextKind kind) {
-        if (texts.isEmpty()) {
-            return List.of();
-        }
-        for (String text : texts) {
-            if (text == null || text.isBlank()) {
-                throw new IllegalArgumentException("Пустой текст нельзя векторизовать");
-            }
-        }
-
         AiModelConfig config = activeModelProvider.getActiveModelConfig(username);
+        return embedWithConfig(config, texts, kind);
+    }
 
+    public List<float[]> embedWithConfig(AiModelConfig config, List<String> texts, TextKind kind) {
+        if (texts.isEmpty()) return List.of();
+        for (String text : texts) {
+            if (text == null || text.isBlank()) throw new IllegalArgumentException("Пустой текст нельзя векторизовать");
+        }
         List<CompletableFuture<float[]>> futures = new ArrayList<>();
         for (String text : texts) {
             String input = config.requiresPrefix() ? kind.prefix() + ": " + text : text;
             futures.add(CompletableFuture.supplyAsync(() -> requestWithRetry(config, input), executor));
         }
-
         try {
             return futures.stream().map(CompletableFuture::join).toList();
         } catch (CompletionException e) {
-            if (e.getCause() instanceof RuntimeException cause) {
-                throw cause;
-            }
+            if (e.getCause() instanceof RuntimeException cause) throw cause;
             throw e;
         }
     }

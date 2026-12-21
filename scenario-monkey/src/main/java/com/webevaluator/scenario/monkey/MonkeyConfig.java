@@ -5,6 +5,7 @@ import lombok.Data;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 @Data
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -35,4 +36,7 @@ public class MonkeyConfig {
     // 6. Ожидание элементов и навигации
     private int elementTimeoutMs = 3000;   // Ждать максимум 3 сек для поиска кнопок
     private int navigationTimeoutMs = 30000;  // Ждать до 30 сек для загрузки страницы
+
+    // 7. Контекстный фаззинг
+    private Map<String, List<String>> fuzzValues;
 }

@@ -74,6 +74,36 @@ public class ChatService {
         }
     }
 
+    public String chatJson(AiModelConfig config, String systemPrompt, String userPrompt) {
+        List<Map<String, Object>> messages = List.of(
+                Map.of("role", "system", "content", systemPrompt),
+                Map.of("role", "user", "content", userPrompt)
+        );
+        try {
+            ChatResponse resp = restClient.post()
+                    .uri(config.baseUrl() + "/chat/completions")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + config.apiKey())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of(
+                            "model", config.modelName(),
+                            "messages", messages,
+                            "response_format", Map.of("type", "json_object")
+                    ))
+                    .retrieve()
+                    .body(ChatResponse.class);
+            if (resp == null || resp.choices() == null || resp.choices().isEmpty()
+                    || resp.choices().get(0).message() == null
+                    || resp.choices().get(0).message().content() == null) {
+                throw new EmbeddingException("Пустой ответ от модели " + config.slug());
+            }
+            return resp.choices().get(0).message().content();
+        } catch (RestClientResponseException e) {
+            throw new EmbeddingException("Ошибка API модели " + config.slug() + ": HTTP " + e.getStatusCode().value(), e);
+        } catch (ResourceAccessException e) {
+            throw new EmbeddingException("Сеть недоступна для модели " + config.slug(), e);
+        }
+    }
+
     @JsonIgnoreProperties(ignoreUnknown = true)
     record ChatResponse(List<Choice> choices) {}
     @JsonIgnoreProperties(ignoreUnknown = true)
