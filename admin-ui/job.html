@@ -60,6 +60,22 @@
             </div>
         </div>
 
+        <div id="ai-meta-block" style="display:none;" class="card mb-4">
+            <h2 class="card__title">AI-конфигурация</h2>
+            <div style="margin-bottom: 12px;">
+                <span class="text-muted text-sm">Источник конфигурации:</span>
+                <span id="ai-config-source" class="badge">—</span>
+            </div>
+            <div id="ai-rag-refs-block" style="display:none; margin-bottom: 12px;">
+                <strong class="text-sm">Использованы RAG-примеры:</strong>
+                <ul id="ai-rag-refs-list" style="margin: 4px 0 0 0; padding-left: 20px;"></ul>
+            </div>
+            <div id="ai-effective-block" style="display:none;">
+                <strong class="text-sm">Эффективный конфиг (после AI):</strong>
+                <pre id="ai-effective-config" class="mono" style="background: var(--bg-alt); padding: 12px; border-radius: var(--radius-sm); overflow-x: auto; white-space: pre-wrap; margin-top: 8px;"></pre>
+            </div>
+        </div>
+
         <div id="summary-block" style="display: none;" class="card mb-4">
             <h2 class="card__title">Сводка</h2>
             <div class="flex" style="font-size: 16px; gap: 24px;">

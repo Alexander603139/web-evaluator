@@ -137,6 +137,10 @@
                     <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin-bottom: 8px;">
                         <input type="checkbox" id="ai-smart-prerun"> Умная настройка весов и границ (Pre-run)
                     </label>
+                    <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin-bottom: 8px;"
+                           title="LLM проанализирует поля ввода и подготовит пул значений — валидные граничные (эмодзи, RTL, длинные строки) и «ядовитые» (SQL-инъекции, XSS, спецсимволы). Обычный случайный текст не проходит валидацию, а эти значения её пробьют или сломают бэкенд.">
+                        <input type="checkbox" id="ai-fuzz-inputs"> Добавлять «ядовитые» и граничные значения в поля (Smart Fuzzing)
+                    </label>
                     <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
                         <input type="checkbox" id="ai-repro-postrun"> Генерация воспроизводимого отчёта (Post-run)
                     </label>

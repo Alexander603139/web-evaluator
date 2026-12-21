@@ -131,6 +131,7 @@
                     useRag: useRagCb.checked,
                     ragSimilarityThreshold: Number.isFinite(_thr) ? _thr : 0.8,
                     smartConfigPreRun: smartPreCb.checked,
+                    fuzzInputs: fuzzInputsCb.checked,
                     reproducibleReportPostRun: reproPostCb.checked,
                     vlmDuringRunAudit: vlmDuringCb.checked,
                     vlmAuditStepInterval: Number.isFinite(_int) ? _int : 15,
@@ -202,6 +203,7 @@
     const vlmFailvalCb = document.getElementById('ai-vlm-failval');
     const vlmGoalCb = document.getElementById('ai-vlm-goalcheck');
     const commentInput = document.getElementById('comment');
+    const fuzzInputsCb = document.getElementById('ai-fuzz-inputs');
 
     let aiModelsCache = [];
     let aiModelsLoaded = false;
@@ -274,6 +276,7 @@
         ragThresholdInput.disabled = noEmb || !useRagCb.checked;
 
         smartPreCb.disabled = noLlm;
+        fuzzInputsCb.disabled = noLlm;
         reproPostCb.disabled = noLlm;
 
         vlmDuringCb.disabled = noVlm;
@@ -286,7 +289,7 @@
 
     // Триггеры
     [embSelect, llmSelect, vlmSelect].forEach(el => el.addEventListener('change', refreshAiDisabled));
-    [useRagCb, smartPreCb, reproPostCb, vlmDuringCb, vlmFailvalCb, vlmGoalCb].forEach(el =>
+    [useRagCb, smartPreCb, fuzzInputsCb, reproPostCb, vlmDuringCb, vlmFailvalCb, vlmGoalCb].forEach(el =>
     el.addEventListener('change', refreshAiDisabled));
     commentInput.addEventListener('input', refreshAiDisabled);
     scenarioConfigTextarea.addEventListener('input', () => refreshAiDisabled());

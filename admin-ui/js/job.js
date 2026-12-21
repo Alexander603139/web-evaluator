@@ -140,6 +140,49 @@
             document.getElementById('screenshots-block').style.display = 'none';
         }
 
+        // 3.5. AI-конфигурация (если есть configSource)
+        const summary = data.report && data.report.summary;
+        if (summary && summary.configSource) {
+            const aiMetaBlock = document.getElementById('ai-meta-block');
+            aiMetaBlock.style.display = 'block';
+
+            const csBadge = document.getElementById('ai-config-source');
+            csBadge.textContent = summary.configSource;
+            csBadge.className = 'badge';
+            if (summary.configSource === 'SEED_REPLAY') {
+                csBadge.classList.add('badge-pending');
+            } else if (summary.configSource === 'DEFAULT_SAFE') {
+                csBadge.classList.add('badge-pending');
+            } else {
+                csBadge.classList.add('badge-success');
+            }
+
+            if (summary.ragReferenceJobIds && summary.ragReferenceJobIds.length > 0) {
+                document.getElementById('ai-rag-refs-block').style.display = 'block';
+                const ul = document.getElementById('ai-rag-refs-list');
+                ul.innerHTML = '';
+                summary.ragReferenceJobIds.forEach(id => {
+                    const li = document.createElement('li');
+                    li.innerHTML = '<a href="job.html?id=' + encodeURIComponent(id) + '" class="mono">' + id.substring(0, 8) + '</a>';
+                    ul.appendChild(li);
+                });
+            } else {
+                document.getElementById('ai-rag-refs-block').style.display = 'none';
+            }
+
+            if (summary.effectiveConfig) {
+                document.getElementById('ai-effective-block').style.display = 'block';
+                const pre = document.getElementById('ai-effective-config');
+                try {
+                    pre.textContent = JSON.stringify(JSON.parse(summary.effectiveConfig), null, 2);
+                } catch (e) {
+                    pre.textContent = summary.effectiveConfig;
+                }
+            } else {
+                document.getElementById('ai-effective-block').style.display = 'none';
+            }
+        }
+
         // 4. Автообновление, если задача еще в процессе
         if (data.status === 'PENDING' || data.status === 'RUNNING') {
             refreshTimer = setTimeout(loadData, 3000);
