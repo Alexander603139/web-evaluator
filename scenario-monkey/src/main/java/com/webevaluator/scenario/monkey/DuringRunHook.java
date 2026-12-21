@@ -11,4 +11,7 @@ import java.util.List;
  */
 public interface DuringRunHook {
     List<ScenarioStep> afterStep(int stepNumber, PlaywrightActions playwright);
+
+    default void onBeforeClose(PlaywrightActions playwright) {}
+    default String getFinalScreenshotUrl() { return null; }
 }

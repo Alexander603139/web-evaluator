@@ -46,6 +46,7 @@ public class JobResponse {
         private String configSource;              // <--- новое
         private List<String> ragReferenceJobIds;  // <--- новое
         private String effectiveConfig;           // <--- новое
+        private String aiSummary;
     }
 
     @Data

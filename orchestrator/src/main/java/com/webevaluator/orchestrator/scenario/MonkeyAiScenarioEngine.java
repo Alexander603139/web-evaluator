@@ -12,7 +12,9 @@ import com.webevaluator.ai.gateway.service.SmartConfigService;
 import com.webevaluator.core.domain.Job;
 import com.webevaluator.core.scenario.ScenarioContext;
 import com.webevaluator.core.scenario.ScenarioEngine;
+import com.webevaluator.orchestrator.service.PostRunService;
 import com.webevaluator.core.scenario.ScenarioResult;
+import com.webevaluator.core.scenario.ScenarioStep;
 import com.webevaluator.orchestrator.repository.JobRepository;
 import com.webevaluator.orchestrator.service.RagIndexService;
 import com.webevaluator.scenario.monkey.DuringRunHook;
@@ -48,6 +50,7 @@ public class MonkeyAiScenarioEngine implements ScenarioEngine {
     private final JobRepository jobRepository;
     private final ObjectMapper objectMapper;
     private final ChatService chatService;
+    private final PostRunService postRunService;
 
     @Override
     public ScenarioResult execute(ScenarioContext context) {
@@ -84,6 +87,10 @@ public class MonkeyAiScenarioEngine implements ScenarioEngine {
         boolean fuzzInputs = aiOpts.path("fuzzInputs").asBoolean(false);
         String embeddingModelId = aiOpts.path("embeddingModelId").asText(null);
         String llmModelId = aiOpts.path("llmModelId").asText(null);
+        String vlmModelId = aiOpts.path("vlmModelId").asText(null);
+        boolean vlmFailureValidation = aiOpts.path("vlmFailureValidation").asBoolean(false);
+        boolean vlmGoalCheck = aiOpts.path("vlmGoalCheck").asBoolean(false);
+        boolean reproducibleReportPostRun = aiOpts.path("reproducibleReportPostRun").asBoolean(false);
 
         // 3. Отдельный браузер → pageSignature
         try (PlaywrightActions pre = new PlaywrightActions()) {
@@ -153,7 +160,7 @@ public class MonkeyAiScenarioEngine implements ScenarioEngine {
             effectiveConfig = context.getScenarioConfig();
         }
 
-        // 7. Запуск обычного Monkey с effectiveConfig
+        // 7. During-run
         context.setEffectiveConfig(effectiveConfig);
 
         DuringRunHook hook = buildDuringRunHook(aiOpts, context);
@@ -161,7 +168,84 @@ public class MonkeyAiScenarioEngine implements ScenarioEngine {
                 ? baseEngine.executeWithHook(context, hook)
                 : baseEngine.execute(context);
 
-        return withMeta(base, pageSignature, configSource, ragReferenceJobIds, effectiveConfig);
+        // 8. Post-run
+        List<ScenarioStep> finalSteps = base.getSteps();
+        boolean finalGoal = base.isGoalAchieved();
+        String aiSummary = null;
+        byte[] finalShotBytes = null;
+
+        if (hook instanceof MonkeyAiDuringRunHook aiHook) {
+            finalShotBytes = aiHook.getFinalScreenshotBytes();
+        }
+
+        AiModelConfig vlmCfgPost = null;
+        if (vlmFailureValidation || vlmGoalCheck) {
+            if (vlmModelId != null && username != null) {
+                try {
+                    vlmCfgPost = aiModelService.getDecryptedConfig(username, UUID.fromString(vlmModelId));
+                } catch (Exception e) {
+                    log.warn("MONKEY_AI: failed to get VLM config for post-run: {}", e.getMessage());
+                }
+            }
+        }
+        AiModelConfig llmCfgPost = null;
+        if (reproducibleReportPostRun && llmModelId != null && username != null) {
+            try {
+                llmCfgPost = aiModelService.getDecryptedConfig(username, UUID.fromString(llmModelId));
+            } catch (Exception e) {
+                log.warn("MONKEY_AI: failed to get LLM config for post-run: {}", e.getMessage());
+            }
+        }
+
+        if (vlmCfgPost != null) {
+            if (vlmFailureValidation) {
+                try {
+                    postRunService.validateFailedSteps(vlmCfgPost, finalSteps);
+                } catch (Exception e) {
+                    log.warn("MONKEY_AI: post-run VLM validation failed: {}", e.getMessage());
+                }
+            }
+            if (vlmGoalCheck && comment != null && !comment.isBlank() && finalShotBytes != null) {
+                try {
+                    var gr = postRunService.checkGoal(vlmCfgPost, finalShotBytes, comment);
+                    if (gr != null) {
+                        finalGoal = gr.goalAchieved();
+                        log.info("MONKEY_AI: VLM goal-check → goalAchieved={}, reason={}",
+                                gr.goalAchieved(), gr.reason());
+                    }
+                } catch (Exception e) {
+                    log.warn("MONKEY_AI: post-run goal-check failed: {}", e.getMessage());
+                }
+            }
+        }
+
+        if (llmCfgPost != null && reproducibleReportPostRun) {
+            try {
+                aiSummary = postRunService.compressToSummary(llmCfgPost, finalSteps, comment, configSource);
+            } catch (Exception e) {
+                log.warn("MONKEY_AI: post-run LLM summary failed: {}", e.getMessage());
+            }
+        }
+
+        return withPostRun(base, finalSteps, finalGoal, aiSummary, pageSignature, configSource,
+                ragReferenceJobIds, effectiveConfig);
+    }
+
+    private ScenarioResult withPostRun(ScenarioResult base, List<ScenarioStep> steps, boolean goalAchieved,
+                                       String aiSummary, String pageSignature, String configSource,
+                                       List<String> ragIds, String effectiveConfig) {
+        return ScenarioResult.builder()
+                .totalSteps(steps != null ? steps.size() : base.getTotalSteps())
+                .errorCount(base.getErrorCount())
+                .goalAchieved(goalAchieved)
+                .seed(base.getSeed())
+                .steps(steps != null ? steps : base.getSteps())
+                .pageSignature(pageSignature)
+                .configSource(configSource)
+                .ragReferenceJobIds(ragIds)
+                .effectiveConfig(effectiveConfig)
+                .aiSummary(aiSummary)
+                .build();
     }
 
     private DuringRunHook buildDuringRunHook(JsonNode aiOpts, ScenarioContext context) {

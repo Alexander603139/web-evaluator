@@ -98,11 +98,15 @@
                 if (!actionText && step.errors && step.errors.length > 0) actionText = 'Ошибка';
 
                 let actionBadge = '';
-                if (step.action === 'visual_audit') {
+            if (step.action === 'visual_audit') {
+                if (step.status === 'failed') {
                     actionBadge = ' <span class="badge" style="background: rgba(139,92,246,0.15); color: #8B5CF6; border-color: rgba(139,92,246,0.3);">VLM / UI-баг</span>';
-                } else if (step.action === 'loop_breaker') {
-                    actionBadge = ' <span class="badge" style="background: rgba(245,158,11,0.15); color: #F59E0B; border-color: rgba(245,158,11,0.3);">Loop Breaker</span>';
+                } else if (step.status === 'passed') {
+                    actionBadge = ' <span class="badge" style="background: rgba(62,207,142,0.15); color: #3ECF8E; border-color: rgba(62,207,142,0.3);">VLM OK</span>';
+                } else {
+                    actionBadge = ' <span class="badge">VLM skipped</span>';
                 }
+            } else if (step.action === 'loop_breaker') {
 
                 let inputValueHtml = '';
                 if (step.inputValue) {
@@ -191,6 +195,14 @@
             } else {
                 document.getElementById('ai-effective-block').style.display = 'none';
             }
+
+            if (summary.aiSummary) {
+                document.getElementById('ai-summary-block').style.display = 'block';
+                document.getElementById('ai-summary-text').textContent = summary.aiSummary;
+            } else {
+                document.getElementById('ai-summary-block').style.display = 'none';
+            }
+        }
         }
 
         // 4. Автообновление, если задача еще в процессе

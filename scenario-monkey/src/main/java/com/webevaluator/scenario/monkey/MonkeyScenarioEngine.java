@@ -152,6 +152,13 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
             steps.add(MonkeyScenarioStep.builder().stepNumber(steps.size() + 1).action("fatal_error").status("failed").errors(List.of(e.getMessage())).build());
             return ScenarioResult.builder().totalSteps(steps.size()).errorCount(1).goalAchieved(false).seed(actualSeed).steps(steps).build();
         } finally {
+            if (hook != null) {
+                try {
+                    hook.onBeforeClose(playwright);
+                } catch (Exception e) {
+                    log.warn("onBeforeClose failed: {}", e.getMessage());
+                }
+            }
             try {
                 playwright.close();
             } catch (Exception ignored) {

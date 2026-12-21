@@ -44,6 +44,9 @@ public class MonkeyAiDuringRunHook implements DuringRunHook {
     private int unchangedSteps = 0;
     private int loopBreakersUsed = 0;
 
+    @lombok.Getter private byte[] finalScreenshotBytes;
+    @lombok.Getter private String finalScreenshotUrl;
+
     @Override
     public List<ScenarioStep> afterStep(int stepNumber, PlaywrightActions playwright) {
         List<ScenarioStep> added = new ArrayList<>();
@@ -178,5 +181,18 @@ public class MonkeyAiDuringRunHook implements DuringRunHook {
                 {"isBroken": boolean, "reason": "short explanation in Russian (empty string if isBroken=false)"}
 
                 Page URL: """ + (url != null ? url : "");
+    }
+
+    @Override
+    public void onBeforeClose(PlaywrightActions playwright) {
+        try {
+            finalScreenshotBytes = playwright.takeViewportScreenshot();
+            if (uploader != null) {
+                finalScreenshotUrl = uploader.uploadArtifact(
+                        jobId.toString(), "final_screenshot.png", finalScreenshotBytes);
+            }
+        } catch (Exception e) {
+            log.warn("Failed to capture final screenshot: {}", e.getMessage());
+        }
     }
 }
