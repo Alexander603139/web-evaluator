@@ -99,10 +99,21 @@ public class MonkeyAiScenarioEngine implements ScenarioEngine {
         if (useRag && embeddingModelId != null && username != null) {
             try {
                 embeddingCfg = aiModelService.getDecryptedConfig(username, UUID.fromString(embeddingModelId));
-                String queryText = buildQueryText(pageSignature, comment);
-                ragMatches = ragIndexService.findSimilarJobs(
-                        embeddingCfg, context.getJobId(), embeddingCfg.slug(), queryText, threshold, 3);
-                log.info("MONKEY_AI: RAG found {} matches (threshold={})", ragMatches.size(), threshold);
+
+                // Получаем id пользователя из задачи
+                UUID userId = jobRepository.findById(context.getJobId())
+                        .map(j -> j.getUser() != null ? j.getUser().getId() : null)
+                        .orElse(null);
+
+                if (userId == null) {
+                    log.warn("MONKEY_AI: userId not found in job, RAG search skipped");
+                } else {
+                    String queryText = buildQueryText(pageSignature, comment);
+                    ragMatches = ragIndexService.findSimilarJobs(
+                            embeddingCfg, userId, embeddingCfg.slug(), queryText, threshold, 3);
+                    log.info("MONKEY_AI: RAG found {} matches (threshold={}, userId={})",
+                            ragMatches.size(), threshold, userId);
+                }
             } catch (Exception e) {
                 log.warn("MONKEY_AI: RAG search failed: {}", e.getMessage());
             }
