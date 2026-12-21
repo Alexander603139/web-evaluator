@@ -1,5 +1,6 @@
 package com.webevaluator.core.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -14,6 +15,7 @@ public class RagReindexStatus {
     @Column(name = "user_id")
     private UUID userId;
 
+    @JsonIgnore
     @MapsId
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id")
