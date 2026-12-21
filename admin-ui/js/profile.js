@@ -160,10 +160,12 @@
     // --- RAG reindex ---
     const reindexBtn = document.getElementById('reindex-rag-btn');
     const reindexStatusEl = document.getElementById('reindex-rag-status');
+    let pollRetries = 0;
 
     async function pollReindex() {
         try {
             const s = await window.wev.api.getRagReindexStatus();
+            pollRetries = 0; // успешный ответ — сбрасываем счётчик
             if (s.status === 'RUNNING') {
                 reindexStatusEl.textContent = `Индексация: ${s.processed || 0} / ${s.total || '?'}…`;
                 reindexBtn.disabled = true;
@@ -179,6 +181,13 @@
                 reindexBtn.disabled = false;
             }
         } catch (e) {
+            pollRetries++;
+            if (pollRetries >= 15) {
+                reindexStatusEl.textContent = 'Ошибка получения статуса (попробуйте перезагрузить страницу)';
+                reindexBtn.disabled = false;
+                pollRetries = 0;
+                return;
+            }
             setTimeout(pollReindex, 2000);
         }
     }
