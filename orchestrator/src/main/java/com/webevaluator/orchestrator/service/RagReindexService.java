@@ -67,7 +67,6 @@ public class RagReindexService {
         }
 
         RagReindexStatus fresh = RagReindexStatus.builder()
-                .userId(user.getId())
                 .user(user)
                 .status("RUNNING")
                 .modelSlug(cfg.slug())
