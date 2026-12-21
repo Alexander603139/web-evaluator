@@ -100,6 +100,10 @@
             <label class="text-muted text-sm">Активная модель:</label>
             <select id="active-model-select" class="input" style="width: 320px;"></select>
             <button type="button" class="btn btn-primary" id="save-active-model-btn">Сохранить активную</button>
+            <div class="flex mt-2" style="gap: 12px; align-items: center; flex-wrap: wrap;">
+                <button type="button" class="btn btn-secondary" id="reindex-rag-btn">Пересчитать векторы RAG</button>
+                <span id="reindex-rag-status" class="text-muted text-sm"></span>
+            </div>
             <span id="active-model-status" class="text-muted text-sm"></span>
         </div>
 

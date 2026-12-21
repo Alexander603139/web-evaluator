@@ -185,6 +185,10 @@
         testAiModelById: (id, mode) => apiFetch(`/api/v1/ai-models/${id}/test?mode=${mode}`, {
             method: 'POST'
         }),
+
+        // RAG reindex
+        startRagReindex: () => apiFetch('/api/v1/rag/reindex', { method: 'POST' }),
+        getRagReindexStatus: () => apiFetch('/api/v1/rag/reindex/status'),
     };
 
     // ============ UI helpers ============

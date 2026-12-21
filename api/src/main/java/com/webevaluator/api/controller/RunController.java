@@ -2,6 +2,7 @@ package com.webevaluator.api.controller;
 
 import com.webevaluator.auth.repository.UserRepository; // Используем тот репозиторий из модуля auth
 import com.webevaluator.core.domain.User;
+import com.webevaluator.core.repository.RagReindexStatusRepository;
 import com.webevaluator.core.security.UrlSecurityPolicy;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -38,6 +39,7 @@ public class RunController {
     private final ObjectMapper objectMapper;
     private final UrlSecurityPolicy securityPolicy;
     private final UserRepository userRepository; // <--- ДОБАВИЛИ РЕПОЗИТОРИЙ
+    private final RagReindexStatusRepository ragReindexStatusRepository;
 
     // Вспомогательный метод для получения текущего пользователя
     private User getCurrentUser() {
@@ -59,6 +61,14 @@ public class RunController {
         securityPolicy.validate(request.getUrl());
 
         User currentUser = getCurrentUser();
+
+        ragReindexStatusRepository.findByUser_Username(currentUser.getUsername())
+                .filter(s -> "RUNNING".equals(s.getStatus()))
+                .ifPresent(s -> {
+                    throw new org.springframework.web.server.ResponseStatusException(
+                            HttpStatus.CONFLICT,
+                            "Идёт переиндексация RAG. Запуск теста временно недоступен.");
+                });
         if (request.getScenarioType() == com.webevaluator.core.domain.ScenarioType.MONKEY_AI) {
             boolean isAdmin = "ADMIN".equals(currentUser.getRole().name());
             boolean aiEnabled = Boolean.TRUE.equals(currentUser.getAiEnabled());

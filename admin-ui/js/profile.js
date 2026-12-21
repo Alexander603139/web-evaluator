@@ -157,6 +157,53 @@
         }
     });
 
+    // --- RAG reindex ---
+    const reindexBtn = document.getElementById('reindex-rag-btn');
+    const reindexStatusEl = document.getElementById('reindex-rag-status');
+
+    async function pollReindex() {
+        try {
+            const s = await window.wev.api.getRagReindexStatus();
+            if (s.status === 'RUNNING') {
+                reindexStatusEl.textContent = `Индексация: ${s.processed || 0} / ${s.total || '?'}…`;
+                reindexBtn.disabled = true;
+                setTimeout(pollReindex, 2000);
+            } else if (s.status === 'COMPLETED') {
+                reindexStatusEl.textContent = `Готово. Обработано: ${s.total || 0}`;
+                reindexBtn.disabled = false;
+            } else if (s.status === 'FAILED') {
+                reindexStatusEl.textContent = `Ошибка: ${s.error || ''}`;
+                reindexBtn.disabled = false;
+            } else {
+                reindexStatusEl.textContent = '';
+                reindexBtn.disabled = false;
+            }
+        } catch (e) {
+            setTimeout(pollReindex, 2000);
+        }
+    }
+
+    reindexBtn.addEventListener('click', async () => {
+        if (!confirm('Пересчитать векторы RAG для всех сохранённых задач? Это займёт время.')) return;
+        reindexBtn.disabled = true;
+        reindexStatusEl.textContent = 'Запуск…';
+        try {
+            await window.wev.api.startRagReindex();
+            pollReindex();
+        } catch (err) {
+            if (err.status === 409) {
+                window.wev.showMessage(msg, 'Переиндексация уже идёт', 'warning');
+                pollReindex();
+            } else {
+                reindexStatusEl.textContent = '';
+                reindexBtn.disabled = false;
+                window.wev.showMessage(msg, err.message || 'Ошибка запуска', 'error');
+            }
+        }
+    });
+
+    // При загрузке страницы — проверить статус (не идёт ли сейчас пересчёт)
+    pollReindex();
     // --- Init ---
     loadKeys();
 })();

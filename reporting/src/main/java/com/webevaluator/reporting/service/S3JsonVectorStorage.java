@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
@@ -57,6 +58,16 @@ public class S3JsonVectorStorage implements VectorStorageRepository {
             s3Client.putObject(req, RequestBody.fromBytes(bytes));
         } catch (Exception e) {
             throw new RuntimeException("Failed to save vectors to S3 key " + key, e);
+        }
+    }
+
+    @Override
+    public void deleteAll(UUID userId, String modelSlug) {
+        String key = buildKey(userId, modelSlug);
+        try {
+            s3Client.deleteObject(DeleteObjectRequest.builder().bucket(bucket).key(key).build());
+        } catch (Exception e) {
+            log.warn("Failed to delete vectors at {}: {}", key, e.getMessage());
         }
     }
 
