@@ -91,15 +91,25 @@
         if (data.report && data.report.steps && data.report.steps.length > 0) {
             data.report.steps.forEach(step => {
                 const tr = document.createElement('tr');
-                const isFailed = step.status === 'failed';
 
-                // Формируем текст действия
                 let actionText = step.action || '';
                 if (step.target) actionText += ' → ' + step.target;
                 if (step.gherkinLine) actionText = step.gherkinLine; // Для BDD
                 if (!actionText && step.errors && step.errors.length > 0) actionText = 'Ошибка';
 
-                // Ошибки
+                let actionBadge = '';
+                if (step.action === 'visual_audit') {
+                    actionBadge = ' <span class="badge" style="background: rgba(139,92,246,0.15); color: #8B5CF6; border-color: rgba(139,92,246,0.3);">VLM / UI-баг</span>';
+                } else if (step.action === 'loop_breaker') {
+                    actionBadge = ' <span class="badge" style="background: rgba(245,158,11,0.15); color: #F59E0B; border-color: rgba(245,158,11,0.3);">Loop Breaker</span>';
+                }
+
+                let inputValueHtml = '';
+                if (step.inputValue) {
+                    inputValueHtml = '<div class="text-muted text-xs mono" style="margin-top: 2px;">input: ' +
+                    window.wev.escapeHtml(step.inputValue) + '</div>';
+                }
+
                 let errorsHtml = '';
                 if (step.errors && step.errors.length > 0) {
                     errorsHtml = '<div class="step-errors">' +
@@ -109,7 +119,7 @@
 
                 tr.innerHTML = `
           <td class="mono">${step.stepNumber}</td>
-          <td><div>${window.wev.escapeHtml(actionText)}</div>${errorsHtml}</td>
+          <td><div>${window.wev.escapeHtml(actionText)}${actionBadge}</div>${inputValueHtml}${errorsHtml}</td>
           <td><span class="badge ${statusClass(step.status)}">${step.status}</span></td>
           <td class="text-muted text-sm">${new Date(step.timestamp).toLocaleTimeString('ru-RU')}</td>
         `;

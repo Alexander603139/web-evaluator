@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.webevaluator.ai.gateway.model.AiModelConfig;
 import com.webevaluator.ai.gateway.model.EffectiveConfig;
 import com.webevaluator.ai.gateway.service.AiModelService;
+import com.webevaluator.ai.gateway.service.ChatService;
 import com.webevaluator.ai.gateway.service.SmartConfigService;
 import com.webevaluator.core.domain.Job;
 import com.webevaluator.core.scenario.ScenarioContext;
@@ -14,6 +15,7 @@ import com.webevaluator.core.scenario.ScenarioEngine;
 import com.webevaluator.core.scenario.ScenarioResult;
 import com.webevaluator.orchestrator.repository.JobRepository;
 import com.webevaluator.orchestrator.service.RagIndexService;
+import com.webevaluator.scenario.monkey.DuringRunHook;
 import com.webevaluator.scenario.monkey.MonkeyScenarioEngine;
 import com.webevaluator.uiactions.PlaywrightActions;
 import lombok.RequiredArgsConstructor;
@@ -45,6 +47,7 @@ public class MonkeyAiScenarioEngine implements ScenarioEngine {
     private final RagIndexService ragIndexService;
     private final JobRepository jobRepository;
     private final ObjectMapper objectMapper;
+    private final ChatService chatService;
 
     @Override
     public ScenarioResult execute(ScenarioContext context) {
@@ -152,9 +155,34 @@ public class MonkeyAiScenarioEngine implements ScenarioEngine {
 
         // 7. Запуск обычного Monkey с effectiveConfig
         context.setEffectiveConfig(effectiveConfig);
-        ScenarioResult base = baseEngine.execute(context);
+
+        DuringRunHook hook = buildDuringRunHook(aiOpts, context);
+        ScenarioResult base = (hook != null)
+                ? baseEngine.executeWithHook(context, hook)
+                : baseEngine.execute(context);
 
         return withMeta(base, pageSignature, configSource, ragReferenceJobIds, effectiveConfig);
+    }
+
+    private DuringRunHook buildDuringRunHook(JsonNode aiOpts, ScenarioContext context) {
+        String username = context.getUsername();
+        if (username == null) return null;
+
+        boolean vlmDuringRun = aiOpts.path("vlmDuringRunAudit").asBoolean(false);
+        int auditInterval = aiOpts.path("vlmAuditStepInterval").asInt(15);
+        int maxAudits = aiOpts.path("vlmMaxAudits").asInt(6);
+        String vlmModelId = aiOpts.path("vlmModelId").asText(null);
+
+        AiModelConfig vlmConfig = null;
+        if (vlmDuringRun && vlmModelId != null && !vlmModelId.isBlank()) {
+            try {
+                vlmConfig = aiModelService.getDecryptedConfig(username, UUID.fromString(vlmModelId));
+            } catch (Exception e) {
+                log.warn("MONKEY_AI: failed to resolve VLM config: {}", e.getMessage());
+            }
+        }
+        return new MonkeyAiDuringRunHook(vlmConfig, auditInterval, maxAudits,
+                chatService, context.getArtifactUploader(), context.getJobId(), objectMapper);
     }
 
     private ScenarioResult withMeta(ScenarioResult base, String pageSignature, String configSource,

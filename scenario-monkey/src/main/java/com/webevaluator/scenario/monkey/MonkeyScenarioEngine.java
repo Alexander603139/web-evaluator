@@ -32,6 +32,10 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
 
     @Override
     public ScenarioResult execute(ScenarioContext context) {
+        return executeWithHook(context, null);
+    }
+
+    public ScenarioResult executeWithHook(ScenarioContext context, DuringRunHook hook) {
         PlaywrightActions playwright = new PlaywrightActions();
         String cfgJson = context.getEffectiveConfig() != null
                 ? context.getEffectiveConfig()
@@ -112,6 +116,15 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
 
                 steps.add(step); // ВАЖНО: добавляем шаг в список ТОЛЬКО ПОСЛЕ проверки домена
 
+                if (hook != null) {
+                    try {
+                        List<ScenarioStep> extras = hook.afterStep(i, playwright);
+                        if (extras != null && !extras.isEmpty()) steps.addAll(extras);
+                    } catch (Exception e) {
+                        log.warn("DuringRunHook failed at step {}: {}", i, e.getMessage());
+                    }
+                }
+
                 // Обработка stopOnFailure
                 if ("failed".equals(step.getStatus()) && config.isStopOnFailure()) {
                     log.warn("Stopping monkey early due to failure (stopOnFailure=true)");
@@ -151,7 +164,7 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
         String action = "unknown";
         String target = "";
         String status = "success";
-
+        String inputValue = null;
         try {
             // Вычисляем сумму весов
             int totalWeight = config.getClickWeight() + config.getTypeWeight() + config.getScrollWeight() + config.getKeyboardWeight() + config.getNavigationWeight();
@@ -189,7 +202,9 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
 
                 if (!inputs.isEmpty()) {
                     target = inputs.get(random.nextInt(inputs.size()));
-                    playwright.type(target, pickFuzzValue(config, random, playwright));
+                    String val = pickFuzzValue(config, random, playwright);
+                    playwright.type(target, val);
+                    inputValue = val;
                     if (random.nextBoolean()) playwright.pressEnter();
 
                     recentTargets.add(target);
@@ -240,7 +255,9 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
 
         return MonkeyScenarioStep.builder()
                 .stepNumber(stepNumber).action(action).target(target).status(status)
-                .timestamp(OffsetDateTime.now()).errors(errors).screenshotUrl(screenshotUrl).build();
+                .timestamp(OffsetDateTime.now()).errors(errors).screenshotUrl(screenshotUrl)
+                .inputValue(inputValue)
+                .build();
     }
 
     private MonkeyConfig parseConfig(String configJson) {

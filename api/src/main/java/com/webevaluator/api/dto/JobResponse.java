@@ -57,5 +57,6 @@ public class JobResponse {
         private String status;
         private OffsetDateTime timestamp;
         private List<String> errors;
+        private String inputValue;
     }
 }

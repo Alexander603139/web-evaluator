@@ -85,6 +85,67 @@ public class PlaywrightActions implements AutoCloseable {
         }
     }
 
+    public byte[] takeViewportScreenshot() {
+        return page.screenshot(new Page.ScreenshotOptions().setFullPage(false));
+    }
+
+    public void pressEscape() {
+        page.keyboard().press("Escape");
+        wait(100);
+    }
+
+    public void closeModalIfPresent() {
+        try {
+            String[] selectors = {
+                    "button[aria-label*='lose']", "button[aria-label*='Close']",
+                    "[data-testid='close-modal']", ".modal .close",
+                    ".modal-close", "button.close"
+            };
+            for (String sel : selectors) {
+                var loc = page.locator(sel);
+                if (loc.count() > 0 && loc.first().isVisible()) {
+                    loc.first().click();
+                    wait(200);
+                    return;
+                }
+            }
+            page.keyboard().press("Escape");
+            wait(100);
+        } catch (Exception e) {
+            log.debug("closeModalIfPresent failed: {}", e.getMessage());
+        }
+    }
+
+    public String getDomHash() {
+        try {
+            Object res = page.evaluate("""
+                () => {
+                    const walk = (el) => {
+                        if (el.nodeType !== 1) return '';
+                        const tag = el.tagName.toLowerCase();
+                        const cls = (el.className && typeof el.className === 'string')
+                            ? '.' + el.className.split(/\\s+/).filter(Boolean).sort().join('.')
+                            : '';
+                        const id = el.id ? '#' + el.id : '';
+                        let children = '';
+                        for (let i = 0; i < el.children.length; i++) children += walk(el.children[i]);
+                        return tag + id + cls + '(' + children + ')';
+                    };
+                    return walk(document.body || document.documentElement);
+                }
+                """);
+            String dom = res != null ? res.toString() : "";
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] hash = md.digest(dom.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            for (byte b : hash) sb.append(String.format("%02x", b));
+            return sb.toString();
+        } catch (Exception e) {
+            log.warn("Failed to compute DOM hash: {}", e.getMessage());
+            return null;
+        }
+    }
+
     //    public void navigate(String url) { page.navigate(url); }
     public void navigate(String url) {
         page.navigate(url, new Page.NavigateOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED));
