@@ -1,0 +1,7 @@
+User-agent: *
+Disallow: /admin/
+Disallow: /api/
+Allow: /$
+
+# Контакт для сообщений об уязвимостях
+# security@ — см. /.well-known/security.txt (если добавите)

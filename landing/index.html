@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web Evaluator — автоматизированное тестирование сайтов</title>
+    <meta name="description" content="Web Evaluator — панель для автоматизированного тестирования веб-приложений: Monkey-тестирование, MONKEY-AI, отчёты, RAG, API.">
+    <meta property="og:title" content="Web Evaluator">
+    <meta property="og:description" content="Автоматизированное тестирование сайтов: Monkey, MONKEY-AI, отчёты, RAG.">
+    <meta property="og:type" content="website">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Code+Pro:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #FCFCFC;
+            --bg-alt: #F8F8F8;
+            --bg-surface: #FFFFFF;
+            --border: #E5E7EB;
+            --border-strong: #D1D5DB;
+            --text: #171717;
+            --text-muted: #6B7280;
+            --text-dim: #9CA3AF;
+            --accent: #3ECF8E;
+            --accent-hover: #34B87C;
+            --accent-soft: rgba(62, 207, 142, 0.1);
+            --radius: 8px;
+            --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            --font-mono: 'Source Code Pro', 'SF Mono', Menlo, Consolas, monospace;
+        }
+        * { box-sizing: border-box; }
+        html, body {
+            margin: 0; padding: 0;
+            background: var(--bg); color: var(--text);
+            font-family: var(--font-sans); font-size: 15px; line-height: 1.6;
+            -webkit-font-smoothing: antialiased;
+        }
+        a { color: var(--accent-hover); text-decoration: none; font-weight: 500; }
+        a:hover { text-decoration: underline; }
+        .container { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+
+        /* Header */
+        .top {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 20px 0;
+        }
+        .brand {
+            display: flex; align-items: center; gap: 10px;
+            font-weight: 700; font-size: 18px; color: var(--text);
+        }
+        .brand img { width: 28px; height: 28px; }
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center;
+            padding: 10px 18px; border-radius: 6px; font-weight: 600; font-size: 14px;
+            border: 1px solid transparent; cursor: pointer; text-decoration: none;
+            transition: background .15s;
+        }
+        .btn-primary { background: var(--accent); color: #000; border-color: var(--accent); }
+        .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); text-decoration: none; }
+        .btn-secondary { background: #FFF; color: var(--text); border-color: var(--border-strong); }
+        .btn-secondary:hover { background: var(--bg-alt); text-decoration: none; }
+
+        /* Hero */
+        .hero { padding: 72px 0 56px; text-align: center; }
+        .hero h1 {
+            margin: 0 0 16px; font-size: 42px; line-height: 1.15; font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+        .hero p.lead {
+            margin: 0 auto 32px; font-size: 18px; color: var(--text-muted); max-width: 720px;
+        }
+        .hero .actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+
+        /* Sections */
+        section { padding: 40px 0; }
+        h2 {
+            font-size: 24px; font-weight: 600; margin: 0 0 24px;
+            letter-spacing: -0.01em;
+        }
+        .scenarios { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
+        .scenario {
+            background: var(--bg-surface); border: 1px solid var(--border);
+            border-radius: var(--radius); padding: 18px 20px;
+            display: flex; flex-direction: column; gap: 6px;
+        }
+        .scenario__name {
+            display: flex; align-items: center; justify-content: space-between;
+            font-weight: 600; font-size: 15px;
+        }
+        .scenario__name code { font-family: var(--font-mono); font-weight: 500; font-size: 13px; }
+        .scenario__desc { font-size: 13px; color: var(--text-muted); }
+        .badge {
+            display: inline-flex; align-items: center; gap: 4px;
+            padding: 3px 8px; border-radius: 999px;
+            font-size: 11px; font-weight: 600; border: 1px solid var(--border);
+            background: var(--bg-alt); color: var(--text-muted);
+        }
+        .badge--ready { color: #059669; background: #D1FAE5; border-color: #A7F3D0; }
+        .badge--soon { color: #92400E; background: #FFFBEB; border-color: #FDE68A; }
+
+        .features { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+        .feature {
+            background: var(--bg-surface); border: 1px solid var(--border);
+            border-radius: var(--radius); padding: 18px 20px;
+        }
+        .feature h3 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
+        .feature p { margin: 0; font-size: 13px; color: var(--text-muted); }
+
+        /* Footer */
+        footer {
+            margin-top: 48px; padding: 32px 0;
+            border-top: 1px solid var(--border);
+            font-size: 13px; color: var(--text-muted);
+            display: flex; flex-direction: column; gap: 8px;
+        }
+        footer a { color: var(--text-muted); }
+        footer a:hover { color: var(--text); }
+        .footer-links { display: flex; gap: 16px; flex-wrap: wrap; }
+
+        @media (max-width: 640px) {
+            .hero { padding: 40px 0 24px; }
+            .hero h1 { font-size: 30px; }
+            .hero p.lead { font-size: 16px; }
+            h2 { font-size: 20px; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header class="top">
+        <div class="brand">
+            <img src="/favicon.svg" alt="">
+            <span>Web Evaluator</span>
+        </div>
+        <a href="/admin/login.html" class="btn btn-primary">Войти в панель</a>
+    </header>
+
+    <section class="hero">
+        <h1>Автоматизированное тестирование веб-приложений</h1>
+        <p class="lead">
+            UI-тестирование, AI-настройка сценариев, визуальная проверка вёрстки
+            и понятные отчёты. Работает с вашими моделями (BYO) или провайдерами — Yandex, Anthropic, OpenAI, Ollama или др.
+        </p>
+        <div class="actions">
+            <a href="/admin/login.html" class="btn btn-primary">Войти</a>
+            <a href="#scenarios" class="btn btn-secondary">Сценарии</a>
+        </div>
+    </section>
+
+    <section id="scenarios">
+        <h2>Сценарии тестирования</h2>
+        <div class="scenarios">
+            <div class="scenario">
+                <div class="scenario__name">
+                    <code>MONKEY</code>
+                    <span class="badge badge--ready">доступно</span>
+                </div>
+                <div class="scenario__desc">Случайные клики, ввод текста, скроллы. Поиск JS-ошибок и проблем вёрстки.</div>
+            </div>
+            <div class="scenario">
+                <div class="scenario__name">
+                    <code>MONKEY-AI</code>
+                    <span class="badge badge--ready">доступно</span>
+                </div>
+                <div class="scenario__desc">AI-настройка весов, фаззинг-значения, VLM-аудит скриншотов, RAG по сохранённым тестам.</div>
+            </div>
+            <div class="scenario">
+                <div class="scenario__name">
+                    <code>BDD</code>
+                    <span class="badge badge--soon">в разработке</span>
+                </div>
+                <div class="scenario__desc">Сценарные тесты на Gherkin: Given/When/Then.</div>
+            </div>
+            <div class="scenario">
+                <div class="scenario__name">
+                    <code>BDD-AI</code>
+                    <span class="badge badge--soon">в разработке</span>
+                </div>
+                <div class="scenario__desc">Gherkin-сценарии с AI: свободный текст → Given/When/Then, генерация недостающих шагов,
+                    self-healing локаторов.</div>
+            </div>
+            <div class="scenario">
+                <div class="scenario__name">
+                    <code>DDD-AI</code>
+                    <span class="badge badge--soon">в разработке</span>
+                </div>
+                <div class="scenario__desc">Доменные утверждения: инварианты и бизнес-правила отделены от UI-наблюдений.</div>
+            </div>
+            <div class="scenario">
+                <div class="scenario__name">
+                    <code>AI-driven LLM</code>
+                    <span class="badge badge--soon">в разработке</span>
+                </div>
+                <div class="scenario__desc">Агентное тестирование: модель наблюдает страницу, планирует шаги, действует.</div>
+            </div>
+            <div class="scenario">
+                <div class="scenario__name">
+                    <code>BFS/DFS-AI</code>
+                    <span class="badge badge--soon">в разработке</span>
+                </div>
+                <div class="scenario__desc">Обход ссылок в ширину/глубину с AI-приоритизацией.</div>
+            </div>
+            <div class="scenario">
+                <div class="scenario__name">
+                    <code>Explorator-AI</code>
+                    <span class="badge badge--soon">в разработке</span>
+                </div>
+                <div class="scenario__desc">Исследовательское тестирование с AI-анализом переходов.</div>
+            </div>
+        </div>
+    </section>
+
+    <section>
+        <h2>Возможности</h2>
+        <div class="features">
+            <div class="feature">
+                <h3>BYO-модели</h3>
+                <p>Подключайте свои API-ключи: Embedding, LLM, VLM. Реестр моделей — в «Профиле».</p>
+            </div>
+            <div class="feature">
+                <h3>RAG по сохранённым тестам</h3>
+                <p>«Звёздочка» на удачной задаче — и система ищет похожие кейсы при следующем запуске.</p>
+            </div>
+            <div class="feature">
+                <h3>Визуальный аудит</h3>
+                <p>VLM смотрит скриншоты и находит наложения, обрезанные кнопки и пустые экраны.</p>
+            </div>
+            <div class="feature">
+                <h3>Seed-воспроизводимость</h3>
+                <p>Один и тот же Seed — та же последовательность действий. Удобно повторять найденный баг.</p>
+            </div>
+            <div class="feature">
+                <h3>Отчёты и S3</h3>
+                <p>JSON-отчёты в БД, HTML-отчёты и скриншоты — в объектном хранилище.</p>
+            </div>
+            <div class="feature">
+                <h3>REST API и ключи</h3>
+                <p>Управление задачами и пользователями через API-ключи. Разграничение ролей USER/ADMIN.</p>
+            </div>
+        </div>
+    </section>
+
+    <footer>
+        <div class="footer-links">
+            <a href="/admin/privacy.html">Политика конфиденциальности</a>
+            <a href="/admin/terms.html">Пользовательское соглашение</a>
+            <a href="mailto:info0@mail.ru">info0@mail.ru</a>
+            <a href="/admin/login.html">Войти</a>
+        </div>
+        <div>© Бугров А.В.</div>
+    </footer>
+</div>
+</body>
+</html>
