@@ -399,4 +399,29 @@ code, pre, .mono {
     border-radius: 50%;
     animation: spin 0.7s linear infinite;
 }
+
+/* Table: nowrap modifier (для таблиц, где переносы не нужны) */
+.table--nowrap td,
+.table--nowrap th {
+    white-space: nowrap;
+    overflow-wrap: normal;
+}
+.table--nowrap td.wrap {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* Sticky header для таблицы «Задачи» */
+#runs-wrap {
+    overflow-x: auto;
+}
+#runs-wrap .table-wrap {
+    overflow: visible;
+}
+#runs-wrap .table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+
 @keyframes spin { to { transform: rotate(360deg); } }

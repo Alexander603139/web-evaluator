@@ -90,7 +90,7 @@
             '<td>' + escapeHtml(run.scenarioType || '—') + '</td>' +
             (isAdmin ? '<td>' + escapeHtml(run.username || '—') + '</td>' : '') +
             '<td class="mono" title="' + escapeHtml(run.targetUrl || '') + '">' + escapeHtml(run.targetUrl || '—') + '</td>' +
-            '<td><input type="text" class="input comment-input" style="padding: 4px 8px; font-size: 12px; width: 100%;" value="' + escapeHtml(run.comment || '') + '" data-id="' + jobId + '" placeholder="..."></td>' +
+            '<td><input type="text" class="input comment-input" style="padding: 4px 8px; font-size: 12px; width: 180px;" value="' + escapeHtml(run.comment || '') + '" data-id="' + jobId + '" placeholder="..."></td>' +
             '<td class="text-muted text-sm">' + escapeHtml(createdAt) + '</td>' +
             '<td class="text-muted text-sm">' + escapeHtml(duration) + '</td>' +
             '<td style="text-align: center;">' +
@@ -101,7 +101,7 @@
         }).join('');
 
         wrap.innerHTML =
-        '<div class="table-wrap"><table class="table">' +
+        '<div class="table-wrap"><table class="table table--nowrap">' +
         '<thead><tr>' +
         '<th style="width: 40px;"></th>' +
         '<th>ID</th>' +
