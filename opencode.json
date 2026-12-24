@@ -1,0 +1,18 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "timeweb-cloud": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Timeweb Cloud",
+      "options": {
+        "baseURL": "https://api.timeweb.ai/v1"
+      },
+      "models": {
+        "anthropic/claude-haiku-5-5": {
+          "name": "anthropic/claude-haiku-5-5"
+        }
+      }
+    }
+  },
+  "model": "anthropic/claude-haiku-5-5"
+}
