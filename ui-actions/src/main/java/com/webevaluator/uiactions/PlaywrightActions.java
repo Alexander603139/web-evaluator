@@ -328,6 +328,14 @@ public class PlaywrightActions implements AutoCloseable {
         return page.screenshot(new Page.ScreenshotOptions().setFullPage(true));
     }
 
+    public void waitForTimeout(int millis) {
+        wait(millis);
+    }
+
+    public boolean isVisible(String selector) {
+        return page.locator(selector).isVisible();
+    }
+
     @Override
     public void close() {
         try {

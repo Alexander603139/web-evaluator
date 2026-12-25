@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "action": "navigate",
+      "keywords": ["открываю страницу", "открыть страницу"],
+      "args": [ { "name": "url", "type": "url" } ]
+    },
+    {
+      "action": "click",
+      "keywords": ["нажимаю на кнопку", "кликаю по"],
+      "args": [ { "name": "target", "type": "target" } ]
+    },
+    {
+      "action": "doubleClick",
+      "keywords": ["дважды кликаю по"],
+      "args": [ { "name": "target", "type": "target" } ]
+    },
+    {
+      "action": "hover",
+      "keywords": ["навожу курсор на"],
+      "args": [ { "name": "target", "type": "target" } ]
+    },
+    {
+      "action": "fill",
+      "keywords": ["ввожу текст"],
+      "args": [
+        { "name": "text", "type": "text" },
+        { "name": "selector", "type": "selector", "prefix": "в поле" }
+      ]
+    },
+    {
+      "action": "pressKey",
+      "keywords": ["нажимаю клавишу"],
+      "args": [
+        { "name": "key", "type": "key" },
+        { "name": "selector", "type": "selector", "prefix": "в поле" }
+      ]
+    },
+    {
+      "action": "pressEnter",
+      "keywords": ["нажимаю Enter", "нажимаю энтер"],
+      "args": []
+    },
+    {
+      "action": "selectOption",
+      "keywords": ["выбираю"],
+      "args": [
+        { "name": "value", "type": "text" },
+        { "name": "selector", "type": "selector", "prefix": "в списке" }
+      ]
+    },
+    {
+      "action": "check",
+      "keywords": ["отмечаю чекбокс"],
+      "args": [ { "name": "target", "type": "target" } ]
+    },
+    {
+      "action": "uncheck",
+      "keywords": ["снимаю чекбокс"],
+      "args": [ { "name": "target", "type": "target" } ]
+    },
+    {
+      "action": "dragAndDrop",
+      "keywords": ["перетаскиваю"],
+      "args": [
+        { "name": "source", "type": "target" },
+        { "name": "target", "type": "target", "prefix": "в" }
+      ]
+    },
+    {
+      "action": "scroll",
+      "keywords": ["скроллю на"],
+      "args": [
+        { "name": "dx", "type": "number" },
+        { "name": "dy", "type": "number" }
+      ]
+    },
+    {
+      "action": "goBack",
+      "keywords": ["возвращаюсь назад"],
+      "args": []
+    },
+    {
+      "action": "reload",
+      "keywords": ["обновляю страницу"],
+      "args": []
+    },
+    {
+      "action": "waitForLoadState",
+      "keywords": ["жду загрузки"],
+      "args": [ { "name": "state", "type": "state" } ]
+    },
+    {
+      "action": "wait",
+      "keywords": ["жду"],
+      "args": [ { "name": "ms", "type": "number" } ],
+      "suffix": "мс"
+    },
+    {
+      "action": "assertTitle",
+      "keywords": ["заголовок страницы равен"],
+      "args": [ { "name": "expected", "type": "expected" } ]
+    },
+    {
+      "action": "assertUrl",
+      "keywords": ["URL страницы равен", "адрес страницы равен"],
+      "args": [ { "name": "expected", "type": "expected" } ]
+    },
+    {
+      "action": "assertText",
+      "keywords": ["текст элемента"],
+      "args": [
+        { "name": "selector", "type": "selector" },
+        { "name": "expected", "type": "expected", "prefix": "равен" }
+      ]
+    },
+    {
+      "action": "assertInputValue",
+      "keywords": ["значение поля"],
+      "args": [
+        { "name": "selector", "type": "selector" },
+        { "name": "expected", "type": "expected", "prefix": "равно" }
+      ]
+    },
+    {
+      "action": "assertVisible",
+      "keywords": ["элемент"],
+      "args": [ { "name": "selector", "type": "selector" } ],
+      "suffix": "виден"
+    }
+  ]
+}

@@ -12,6 +12,8 @@ web_evaluator/
 │   ├── run.html
 │   ├── job.html
 │   ├── profile.html
+│   ├── privacy.html
+│   ├── terms.html
 │   └── users.html
 │
 ├── ai-gateway/                    # Интеграция с AI-провайдерами (чат, эмбеддинги, активная модель, smart-config)
@@ -94,6 +96,11 @@ web_evaluator/
 │   ├── gradle-wrapper.jar
 │   └── gradle-wrapper.properties
 │
+├── landing/                       # Статическая лендинг-страница (нигде в проекте не ссылается)
+│   ├── favicon.svg
+│   ├── index.html
+│   └── robots.txt
+│
 ├── oracle/                        # Заготовка модуля валидации результатов
 │   ├── build.gradle
 │   └── src/main/java/com/webevaluator/oracle/OracleConfig.java
@@ -150,6 +157,7 @@ web_evaluator/
 │
 ├── scenario-monkey/               # Monkey-тестирование — реализованный движок MONKEY
 │   ├── README.md
+│   ├── README_AI.md                  # Описание сценария MONKEY_AI
 │   ├── build.gradle
 │   └── src/
 │       ├── main/java/com/webevaluator/scenario/monkey/
@@ -177,6 +185,11 @@ web_evaluator/
 │       ├── test/java/com/webevaluator/uiactions/PlaywrightActionsTest.java
 │       └── test/resources/test-page.html
 │
+├── .gigacode/                     # Служебный каталог инструментов: документация и планы
+│   ├── docs/check-list-stages.md
+│   └── plans/1790856595482-lucky-canyon.plan.md
+├── .gigaide/                      # Служебный каталог IDE (сгенерирован, отслеживается git)
+│   └── gigaide.properties
 ├── .github/workflows/ci.yml       # GitHub Actions: деплой на Timeweb
 ├── .gitattributes
 ├── .gitignore
@@ -188,13 +201,14 @@ web_evaluator/
 ├── gradle.properties              # Версии зависимостей
 ├── gradlew / gradlew.bat          # Скрипты Gradle wrapper
 ├── HELP.md                        # Шаблонная справка Spring Initializr (игнорируется git)
+├── opencode.json                  # Конфигурация OpenCode: провайдер timeweb-cloud и модель
 ├── PROJECT_STRUCTURE.md           # Этот файл
 ├── README.md                      # Пустой
 ├── run.json                       # Пример JSON-запроса
 └── settings.gradle                # Подключение 15 модулей; scenario-bdd закомментирован
 ```
 
-Служебные каталоги `.gigacode/` и `.gigaide/` (артефакты инструментов и IDE) в структуру кода приложения не входят.
+Каталоги `build/`, `.gradle/`, `.idea/` и внешние библиотеки IDE в структуру не включены.
 
 ## Краткое описание модулей
 
@@ -205,7 +219,7 @@ web_evaluator/
 | **Оркестрация** | `orchestrator`, `reporting` | Жизненный цикл задач, планировщик, воркер, движок `MONKEY_AI`, RAG и переиндексация; отчёты, S3-артефакты и векторное хранилище |
 | **Сценарии** | `scenario-monkey`, `scenario-exploratory`, `scenario-ai`, `scenario-bdd` | Реализован `MonkeyScenarioEngine` (`MONKEY`); `scenario-exploratory` и `scenario-ai` содержат только конфигурацию/шаги; `scenario-bdd` отключён в `settings.gradle` |
 | **Инфраструктура** | `ui-actions`, `crawler`, `ai-gateway`, `oracle` | Playwright-обёртка, кредитные данные и dHash; заготовки `crawler`/`oracle`; интеграция с AI-провайдерами |
-| **Frontend** | `admin-ui/` | Статическая админ-панель (HTML/CSS/JS, раздаётся Nginx по `/admin/`) |
+| **Frontend** | `admin-ui/`, `landing/` | Статическая админ-панель (HTML/CSS/JS, раздаётся Nginx по `/admin/`); статическая лендинг-страница |
 
 ## Важные особенности структуры
 
