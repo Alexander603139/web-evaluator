@@ -57,9 +57,22 @@ public class JobService {
                 }
             }
         } catch (IllegalArgumentException e) {
-            throw e; // Пробрасываем ошибку в контроллер
+            throw e;
         } catch (Exception e) {
-            log.warn("Could not parse config: {}", e.getMessage());
+            // Config не JSON. Для BDD допускаем plain text — оборачиваем в {"stepsText": "..."}.
+            if (scenarioType == ScenarioType.BDD) {
+                try {
+                    ObjectNode wrapper = objectMapper.createObjectNode();
+                    wrapper.put("stepsText", finalConfig);
+                    finalConfig = objectMapper.writeValueAsString(wrapper);
+                    log.info("BDD config wrapped into stepsText JSON ({} chars)", finalConfig.length());
+                } catch (Exception ex) {
+                    throw new IllegalArgumentException("Не удалось обернуть BDD-конфиг: " + ex.getMessage());
+                }
+            } else {
+                throw new IllegalArgumentException(
+                        "scenarioConfig должен быть валидным JSON для сценария " + scenarioType);
+            }
         }
 
         Job job = Job.builder()
