@@ -11,6 +11,7 @@ import com.webevaluator.api.dto.RunRequest;
 import com.webevaluator.api.dto.RunResponse;
 import com.webevaluator.core.domain.Job;
 import com.webevaluator.orchestrator.service.JobService;
+import com.webevaluator.reporting.service.ArtifactStorageService;
 import com.webevaluator.reporting.service.ReportService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 @Slf4j
 @RestController
@@ -40,6 +42,9 @@ public class RunController {
     private final UrlSecurityPolicy securityPolicy;
     private final UserRepository userRepository; // <--- ДОБАВИЛИ РЕПОЗИТОРИЙ
     private final RagReindexStatusRepository ragReindexStatusRepository;
+    private final ArtifactStorageService artifactStorageService;
+
+    private static final Pattern SCREENSHOT_FILE = Pattern.compile("^(step|audit)_\\d+_screenshot\\.png$");
 
     // Вспомогательный метод для получения текущего пользователя
     private User getCurrentUser() {
@@ -130,6 +135,14 @@ public class RunController {
         });
 
         return ResponseEntity.ok(builder.build());
+    }
+
+    @GetMapping("/{jobId}/screenshots/{filename}")
+    public ResponseEntity<Map<String, String>> getScreenshotUrl(@PathVariable UUID jobId, @PathVariable String filename) {
+        if (!SCREENSHOT_FILE.matcher(filename).matches()) return ResponseEntity.badRequest().build();
+        if (jobService.getJob(jobId, getCurrentUser()).isEmpty()) return ResponseEntity.notFound().build();
+        String url = artifactStorageService.getPresignedUrl(jobId.toString(), filename);
+        return ResponseEntity.ok(Map.of("url", url));
     }
 
     @GetMapping

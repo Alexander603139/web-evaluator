@@ -249,22 +249,21 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
             playwright.clearErrors();
         }
 
-        String screenshotUrl = null;
+        MonkeyScenarioStep step = MonkeyScenarioStep.builder()
+                .stepNumber(stepNumber).action(action).target(target).status(status)
+                .timestamp(OffsetDateTime.now()).errors(errors)
+                .inputValue(inputValue)
+                .build();
         if ("failed".equals(status) && uploader != null) {
             try {
-                byte[] screenshot = playwright.takeScreenshot();
                 String filename = "step_" + stepNumber + "_screenshot.png";
-                screenshotUrl = uploader.uploadArtifact(jobId.toString(), filename, screenshot);
+                String url = uploader.uploadArtifact(jobId.toString(), filename, playwright.takeScreenshot());
+                step = step.toBuilder().screenshotUrl(url).screenshotFile(filename).build();
             } catch (Exception e) {
                 log.warn("Screenshot upload failed: {}", e.getMessage());
             }
         }
-
-        return MonkeyScenarioStep.builder()
-                .stepNumber(stepNumber).action(action).target(target).status(status)
-                .timestamp(OffsetDateTime.now()).errors(errors).screenshotUrl(screenshotUrl)
-                .inputValue(inputValue)
-                .build();
+        return step;
     }
 
     private MonkeyConfig parseConfig(String configJson) {

@@ -19,4 +19,5 @@ public abstract class ScenarioStep {
     private OffsetDateTime timestamp;
     private List<String> errors;
     private String screenshotUrl;
+    private String screenshotFile;
 }

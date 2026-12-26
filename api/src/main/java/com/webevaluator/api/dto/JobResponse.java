@@ -60,5 +60,6 @@ public class JobResponse {
         private OffsetDateTime timestamp;
         private List<String> errors;
         private String inputValue;
+        private String screenshotFile;
     }
 }

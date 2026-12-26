@@ -65,12 +65,23 @@
         }, null, 2)
     };
 
+    const errorScreenshotsCb = document.getElementById('error-screenshots');
+    const errorScreenshotsGroup = document.getElementById('error-screenshots-group');
+
+    function toggleErrorScreenshots() {
+        const t = scenarioTypeSelect.value;
+        errorScreenshotsGroup.style.display = (t === 'MONKEY' || t === 'MONKEY_AI') ? 'block' : 'none';
+    }
+
     scenarioTypeSelect.addEventListener('change', (e) => {
         const t = e.target.value;
         scenarioConfigTextarea.value = defaults[t] || '{}';
         toggleMonkeyAiBlock();
+        toggleErrorScreenshots();
         refreshAiDisabled();
     });
+
+    toggleErrorScreenshots();
 
     const submitBtn = document.getElementById('submit-btn');
     const msg = document.getElementById('message');
@@ -115,6 +126,12 @@
                 if (!t) return window.wev.showMessage(msg, 'Заполните токен', 'error');
                 credential = { type, token: t };
             }
+        }
+
+        if ((scenarioType === 'MONKEY' || scenarioType === 'MONKEY_AI') && errorScreenshotsCb.checked) {
+            const base = JSON.parse(scenarioConfig);
+            base.errorScreenshots = true;
+            scenarioConfig = JSON.stringify(base);
         }
 
         // Если MONKEY-AI: дописать aiOptions

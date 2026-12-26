@@ -143,6 +143,8 @@
         }),
         toggleJobSave: (id) => apiFetch(`/api/v1/runs/${id}/save`, { method: 'POST' }),
         deleteRun: (id) => apiFetch(`/api/v1/runs/${id}`, { method: 'DELETE' }),
+        getScreenshotUrl: (id, file) => apiFetch(
+            `/api/v1/runs/${encodeURIComponent(id)}/screenshots/${encodeURIComponent(file)}`),
 
         // Users (Admin only)
         listUsers: () => apiFetch('/api/v1/users'),

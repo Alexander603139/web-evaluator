@@ -35,6 +35,27 @@
         return 'badge-pending';
     }
 
+    function isScreenshotsEnabled(requestParams) {
+        try {
+            return JSON.parse(requestParams || '{}').errorScreenshots === true;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    document.getElementById('steps-body').addEventListener('click', async (e) => {
+        const link = e.target.closest('.screenshot-link');
+        if (!link) return;
+        e.preventDefault();
+        try {
+            const res = await window.wev.api.getScreenshotUrl(jobId, link.dataset.file);
+            window.open(res.url, '_blank');
+        } catch (err) {
+            if (err.status === 401) return;
+            window.wev.showMessage(msg, err.message || 'Не удалось получить скриншот', 'error');
+        }
+    });
+
     function renderJob(data) {
         content.style.display = 'block';
         window.wev.hideMessage(msg);
@@ -83,9 +104,7 @@
         // 4. Шаги
         const tbody = document.getElementById('steps-body');
         tbody.innerHTML = '';
-        const screenshotsGrid = document.getElementById('screenshots-grid');
-        screenshotsGrid.innerHTML = '';
-        let hasScreenshots = false;
+        const screenshotsEnabled = isScreenshotsEnabled(data.requestParams);
 
         if (data.report && data.report.steps && data.report.steps.length > 0) {
             data.report.steps.forEach(step => {
@@ -121,6 +140,10 @@
                     step.errors.map(e => window.wev.escapeHtml(e)).join('<br>') +
                     '</div>';
                 }
+                if (screenshotsEnabled && step.screenshotFile) {
+                    errorsHtml += '<div style="margin-top: 4px;"><a href="#" class="screenshot-link" data-file="' +
+                    window.wev.escapeHtml(step.screenshotFile) + '">📷 Скачать скриншот</a></div>';
+                }
 
                 tr.innerHTML = `
           <td class="mono">${step.stepNumber}</td>
@@ -129,29 +152,9 @@
           <td class="text-muted text-sm">${new Date(step.timestamp).toLocaleTimeString('ru-RU')}</td>
         `;
                 tbody.appendChild(tr);
-
-                if (step.screenshotUrl) {
-                    hasScreenshots = true;
-                    const div = document.createElement('div');
-                    div.innerHTML = `
-            <a href="${step.screenshotUrl}" target="_blank" style="display:block; margin-bottom:8px;">
-              Шаг ${step.stepNumber} (открыть в новой вкладке)
-            </a>
-            <a href="${step.screenshotUrl}" target="_blank">
-              <img src="${step.screenshotUrl}" loading="lazy" alt="Скриншот шага ${step.stepNumber}">
-            </a>
-          `;
-                    screenshotsGrid.appendChild(div);
-                }
             });
         } else {
             tbody.innerHTML = '<tr><td colspan="4" class="text-muted">Нет данных о шагах</td></tr>';
-        }
-
-        if (hasScreenshots) {
-            document.getElementById('screenshots-block').style.display = 'block';
-        } else {
-            document.getElementById('screenshots-block').style.display = 'none';
         }
 
         // 5. AI-конфигурация (если есть configSource)

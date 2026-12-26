@@ -106,7 +106,7 @@ public class MonkeyAiDuringRunHook implements DuringRunHook {
                 try {
                     String filename = "audit_" + stepNumber + "_screenshot.png";
                     String urlShot = uploader.uploadArtifact(jobId.toString(), filename, png);
-                    auditStep = auditStep.toBuilder().screenshotUrl(urlShot).build();
+                    auditStep = auditStep.toBuilder().screenshotUrl(urlShot).screenshotFile(filename).build();
                 } catch (Exception e) {
                     log.warn("Audit screenshot upload failed: {}", e.getMessage());
                 }
