@@ -71,8 +71,7 @@ public class ApiKeyService {
                 .orElseThrow(() -> new RuntimeException("User not found"));
         ApiKey apiKey = apiKeyRepository.findByIdAndUser(id, user)
                 .orElseThrow(() -> new RuntimeException("API Key not found"));
-        apiKey.setActive(false);
-        apiKeyRepository.save(apiKey);
+        apiKeyRepository.delete(apiKey);
     }
 
     // Улучшение 1: Возвращаем реального User для SecurityContext

@@ -54,7 +54,7 @@
           <td><span class="badge">${window.wev.escapeHtml(key.permissions || '—')}</span></td>
           <td class="text-muted text-sm">${lastUsed}</td>
           <td><input type="text" class="input comment-input" style="padding:4px 8px; font-size:12px; width:180px;" value="${window.wev.escapeHtml(key.comment || '')}" data-id="${key.id}" placeholder="..."></td>
-          <td style="text-align: right;">...кнопка отзыва...</td>
+          <td style="text-align: right;"><button class="btn btn-danger btn-sm revoke-btn" data-id="${key.id}" data-name="${window.wev.escapeHtml(key.name)}">Отозвать</button></td>
         `;
                 tableBody.appendChild(tr);
             });
