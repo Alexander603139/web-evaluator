@@ -180,7 +180,7 @@ JSON scenarioConfig содержит все поля обычного MonkeyConf
 
 ### 5.2 Поля обычного Monkey (в MONKEY-AI — базовые/резервные)
 
-seed, totalActions, maxDurationSeconds, throttleMs, elementTimeoutMs, navigationTimeoutMs, clickWeight, typeWeight, scrollWeight, keyboardWeight, navigationWeight, stayOnDomain, blacklistSelectors, stopOnFailure.
+seed, totalActions, maxDurationSeconds, throttleMs, elementTimeoutMs, navigationTimeoutMs, clickWeight, typeWeight, scrollWeight, keyboardWeight, doubleClickWeight, navigationWeight, stayOnDomain, blacklistSelectors, stopOnFailure.
 
 ### 5.3 Дополнительные поля (runtime)
 

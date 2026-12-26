@@ -174,7 +174,7 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
         String inputValue = null;
         try {
             // Вычисляем сумму весов
-            int totalWeight = config.getClickWeight() + config.getTypeWeight() + config.getScrollWeight() + config.getKeyboardWeight() + config.getNavigationWeight();
+            int totalWeight = config.getClickWeight() + config.getTypeWeight() + config.getScrollWeight() + config.getKeyboardWeight() + config.getDoubleClickWeight() + config.getNavigationWeight();
             int roll = random.nextInt(totalWeight);
 
             // Получаем ВСЕ интерактивные элементы один раз
@@ -230,6 +230,22 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
             } else if (roll < config.getClickWeight() + config.getTypeWeight() + config.getScrollWeight() + config.getKeyboardWeight()) {
                 action = "keyboard";
                 playwright.pressRandomKey();
+            } else if (roll < config.getClickWeight() + config.getTypeWeight() + config.getScrollWeight() + config.getKeyboardWeight() + config.getDoubleClickWeight()) {
+                action = "double_click";
+                List<String> clickables = allElements.stream()
+                        .filter(s -> !s.startsWith("input") && !s.startsWith("textarea"))
+                        .filter(s -> !recentTargets.contains(s))
+                        .toList();
+
+                if (!clickables.isEmpty()) {
+                    target = clickables.get(random.nextInt(clickables.size()));
+                    playwright.doubleClickWithForce(target);
+
+                    recentTargets.add(target);
+                    if (recentTargets.size() > 5) recentTargets.remove(0);
+                } else {
+                    action = "double_click_skipped_no_elements";
+                }
             } else {
                 action = "navigation";
                 if (random.nextBoolean()) playwright.goBack();

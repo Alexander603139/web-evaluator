@@ -14,6 +14,7 @@ public record EffectiveConfig(
             Integer typeWeight,
             Integer scrollWeight,
             Integer keyboardWeight,
+            Integer doubleClickWeight,
             Integer navigationWeight
     ) {}
 }

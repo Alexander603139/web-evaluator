@@ -259,6 +259,11 @@ public class PlaywrightActions implements AutoCloseable {
         wait(200);
     }
 
+    public void doubleClickWithForce(String selector) {
+        parseSelector(selector).dblclick(new Locator.DblclickOptions().setForce(true));
+        wait(200);
+    }
+
     public void type(String selector, String text) {
         parseSelector(selector).fill(text);
         wait(100);

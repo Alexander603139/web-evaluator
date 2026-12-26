@@ -29,6 +29,7 @@ public class SmartConfigService {
             "typeWeight": <int 0-100>,
             "scrollWeight": <int 0-100>,
             "keyboardWeight": <int 0-100>,
+            "doubleClickWeight": <int 0-100>,
             "navigationWeight": <int 0-100>
           },
           "blacklistSelectors": ["<CSS selector>", ...],
@@ -36,7 +37,7 @@ public class SmartConfigService {
           "reasoning": "<short explanation in Russian>"
         }
         Rules:
-        - Sum of the five weights MUST be exactly 100.
+        - Sum of the six weights MUST be exactly 100.
         - Prefer higher clickWeight on pages with many buttons/links, higher typeWeight if forms/inputs exist.
         - blacklistSelectors: CSS selectors that match dangerous controls (logout, delete, pay, reset, etc.);
           do NOT include generic tags like "a" or "button".

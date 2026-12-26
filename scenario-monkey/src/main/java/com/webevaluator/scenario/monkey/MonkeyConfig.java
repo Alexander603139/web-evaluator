@@ -25,6 +25,7 @@ public class MonkeyConfig {
     private int scrollWeight = 25; // Пока оставляем, в Фазе 3 переименуем в motion
     private int keyboardWeight = 10;
     private int navigationWeight = 10;
+    private int doubleClickWeight = 0;
 
     // 4. Границы области тестирования
     private boolean stayOnDomain = true;

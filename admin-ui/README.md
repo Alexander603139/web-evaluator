@@ -77,6 +77,56 @@ location /admin/ {
 }
 ```
 
+### Проверка очистки артефактов на VPS
+
+Очистка скриншотов и отчётов в S3 появилась вместе с миграцией V12 (`jobs.artifacts_cleaned_at`). Проверки ниже выполняются на сервере из папки `/opt/web-evaluator` и только читают данные.
+
+1. Контейнеры работают и приложение отвечает:
+
+   ```bash
+   docker compose ps
+   curl -s http://localhost:8080/actuator/health
+   ```
+
+2. Миграция V12 применена (`success = t`):
+
+   ```bash
+   docker compose exec db psql -U postgres -d web_evaluator -c "SELECT version, description, success FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 3;"
+   ```
+
+   Ожидается строка `12 | add artifacts cleaned at | t`.
+
+3. Колонка `artifacts_cleaned_at` создана с типом `timestamp with time zone`:
+
+   ```bash
+   docker compose exec db psql -U postgres -d web_evaluator -c "SELECT column_name, data_type FROM information_schema.columns WHERE table_name='jobs' AND column_name='artifacts_cleaned_at';"
+   ```
+
+4. Количество задач, которые попадут под очистку при сроке 30 дней (только подсчёт, без изменений):
+
+   ```bash
+   docker compose exec db psql -U postgres -d web_evaluator -c "SELECT count(*) FROM jobs j WHERE j.finished_at < now() - interval '30 days' AND j.artifacts_cleaned_at IS NULL AND j.status IN ('SUCCESS','FAILED','CANCELLED') AND NOT EXISTS (SELECT 1 FROM saved_jobs s WHERE s.job_id = j.id);"
+   ```
+
+   Пока самые старые завершённые задачи моложе 30 дней, результат равен `0`. Это не ошибка.
+
+5. Логи очистки и ошибок удаления за последние сутки:
+
+   ```bash
+   docker compose logs --since 24h 2>&1 | grep -iE "artifact|cleanup"
+   ```
+
+   Признаки работы: `Artifact cleanup: N of M jobs cleaned` (запуск в 03:00 по умолчанию, пишется только когда есть кандидаты) и `Deleted N artifacts for job ...` (удаление задачи через UI). Строки `Failed to delete artifacts` или `Artifact cleanup failed` означают, что S3 не отвечает или ключи недоступны.
+
+6. Содержимое бакета S3. Нужен пакет `awscli` (`apt install awscli`). Ключи передаются из `.env` явно:
+
+   ```bash
+   set -a; source .env; set +a
+   AWS_ACCESS_KEY_ID="$S3_ACCESS_KEY" AWS_SECRET_ACCESS_KEY="$S3_SECRET_KEY" aws --endpoint-url "$S3_ENDPOINT" --region "${S3_REGION:-ru-1}" s3 ls "s3://$S3_BUCKET_NAME/" | head -20
+   ```
+
+   Ключи задач выглядят как `{jobId}/step_N_screenshot.png`. Ключи RAG-векторов имеют вид `{userId}/vectors/...`. После удаления задачи её префикса `{jobId}/` в списке быть не должно.
+
 ## Механизм красного комментария
 
 Красный комментарий в отчёте задачи (`job.html`) — это содержимое массива `step.errors`. Блок выводится для любого шага, у которого массив не пуст, независимо от статуса шага и типа сценария.

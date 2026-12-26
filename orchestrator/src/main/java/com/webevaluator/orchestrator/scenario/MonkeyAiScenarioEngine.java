@@ -341,6 +341,7 @@ public class MonkeyAiScenarioEngine implements ScenarioEngine {
                 if (ec.weights().typeWeight() != null) root.put("typeWeight", ec.weights().typeWeight());
                 if (ec.weights().scrollWeight() != null) root.put("scrollWeight", ec.weights().scrollWeight());
                 if (ec.weights().keyboardWeight() != null) root.put("keyboardWeight", ec.weights().keyboardWeight());
+                if (ec.weights().doubleClickWeight() != null) root.put("doubleClickWeight", ec.weights().doubleClickWeight());
                 if (ec.weights().navigationWeight() != null) root.put("navigationWeight", ec.weights().navigationWeight());
             }
             if (smartPre && ec.blacklistSelectors() != null && !ec.blacklistSelectors().isEmpty()) {
