@@ -67,6 +67,9 @@ public class Job {
     @Column(name = "finished_at")
     private OffsetDateTime finishedAt;
 
+    @Column(name = "artifacts_cleaned_at")
+    private OffsetDateTime artifactsCleanedAt;
+
     @Column(columnDefinition = "TEXT")
     private String comment;
 

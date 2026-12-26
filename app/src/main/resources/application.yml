@@ -31,6 +31,10 @@ app:
   encryption:
     # 32-символьный ключ для AES-256. В продакшене задается через ENCRYPTION_MASTER_KEY
     master-key: ${ENCRYPTION_MASTER_KEY:0123456789abcdef0123456789abcdef}
+  artifacts:
+    # Сколько дней хранить скриншоты и отчёты завершённых задач (избранные не трогаются)
+    retention-days: ${ARTIFACTS_RETENTION_DAYS:30}
+    cleanup-cron: ${ARTIFACTS_CLEANUP_CRON:0 0 3 * * *}
 
 jwt:
   secret: "super-secret-key-for-jwt-generation-must-be-at-least-256-bits-long-for-hmac-sha256!!!"

@@ -10,7 +10,13 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.Delete;
+import software.amazon.awssdk.services.s3.model.DeleteObjectsRequest;
+import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
+import software.amazon.awssdk.services.s3.model.ObjectIdentifier;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 
@@ -43,6 +49,30 @@ public class ArtifactStorageService implements ArtifactUploader {
                 .getObjectRequest(r -> r.bucket(bucket).key(key))
                 .build();
         return s3Presigner.presignGetObject(req).url().toString();
+    }
+
+    public boolean artifactExists(String jobId, String filename) {
+        try {
+            s3Client.headObject(HeadObjectRequest.builder().bucket(bucket).key(jobId + "/" + filename).build());
+            return true;
+        } catch (S3Exception e) {
+            if (e.statusCode() == 404) return false;
+            throw e;
+        }
+    }
+
+    public void deleteArtifacts(String jobId) {
+        List<ObjectIdentifier> keys = s3Client.listObjectsV2Paginator(
+                        ListObjectsV2Request.builder().bucket(bucket).prefix(jobId + "/").build())
+                .contents().stream()
+                .map(o -> ObjectIdentifier.builder().key(o.key()).build())
+                .toList();
+        for (int i = 0; i < keys.size(); i += 1000) {
+            List<ObjectIdentifier> batch = keys.subList(i, Math.min(i + 1000, keys.size()));
+            s3Client.deleteObjects(DeleteObjectsRequest.builder().bucket(bucket)
+                    .delete(Delete.builder().objects(batch).build()).build());
+        }
+        log.info("Deleted {} artifacts for job {}", keys.size(), jobId);
     }
 
     public String generateHtmlReport(Job job, String summaryJson, String stepsJson) {

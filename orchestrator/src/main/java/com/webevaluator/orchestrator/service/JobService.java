@@ -5,6 +5,7 @@ import com.webevaluator.core.domain.JobStatus;
 import com.webevaluator.core.domain.ScenarioType;
 import com.webevaluator.core.domain.User; // Импорт User
 import com.webevaluator.orchestrator.repository.JobRepository;
+import com.webevaluator.reporting.service.ArtifactStorageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Sort;
@@ -31,6 +32,7 @@ public class JobService {
     private final SavedJobRepository savedJobRepository;
     private final ObjectMapper objectMapper;
     private final RagIndexService ragIndexService;
+    private final ArtifactStorageService artifactStorageService;
 
     @Transactional
     public Job createJob(String url, ScenarioType scenarioType, String scenarioConfig,
@@ -111,6 +113,11 @@ public class JobService {
 
     @Transactional
     public void deleteJob(UUID jobId) {
+        try {
+            artifactStorageService.deleteArtifacts(jobId.toString());
+        } catch (Exception e) {
+            log.warn("Failed to delete artifacts for job {}: {}", jobId, e.getMessage());
+        }
         Job job = jobRepository.findById(jobId).orElse(null);
         boolean wasSaved = savedJobRepository.findByJob_Id(jobId).isPresent();
         savedJobRepository.deleteByJob_Id(jobId);

@@ -141,6 +141,7 @@ public class RunController {
     public ResponseEntity<Map<String, String>> getScreenshotUrl(@PathVariable UUID jobId, @PathVariable String filename) {
         if (!SCREENSHOT_FILE.matcher(filename).matches()) return ResponseEntity.badRequest().build();
         if (jobService.getJob(jobId, getCurrentUser()).isEmpty()) return ResponseEntity.notFound().build();
+        if (!artifactStorageService.artifactExists(jobId.toString(), filename)) return ResponseEntity.notFound().build();
         String url = artifactStorageService.getPresignedUrl(jobId.toString(), filename);
         return ResponseEntity.ok(Map.of("url", url));
     }
