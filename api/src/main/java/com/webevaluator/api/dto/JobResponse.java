@@ -26,6 +26,7 @@ public class JobResponse {
     private String comment;
     private boolean isSaved;
     private String seed;
+    private String screenshotUrl;
 
     @Data
     @Builder
