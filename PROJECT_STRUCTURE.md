@@ -141,13 +141,19 @@ web_evaluator/
 │   ├── build.gradle
 │   └── src/main/java/com/webevaluator/scenario/ai/AiScenarioConfig.java
 │
-├── scenario-bdd/                  # BDD-сценарии (модуль отключён в settings.gradle)
+├── scenario-bdd/                  # BDD-сценарии без AI (движок BddScenarioEngine реализован)
 │   ├── README.md
 │   ├── build.gradle
-│   └── src/main/java/com/webevaluator/scenario/bdd/
-│       ├── BddScenarioConfig.java
-│       ├── BddScenarioEngine.java   # реализация закомментирована
-│       └── BddScenarioStep.java
+│   ├── src/main/java/com/webevaluator/scenario/bdd/
+│   │   ├── BddParser.java           # разбор plain / Gherkin / JSON
+│   │   ├── BddScenarioConfig.java
+│   │   ├── BddScenarioEngine.java
+│   │   ├── BddScenarioStep.java
+│   │   ├── BddStepRegistry.java     # читает bdd-steps.json
+│   │   ├── BddStepDefinition.java
+│   │   ├── BddValidationResult.java
+│   │   └── BddValidationService.java
+│   └── src/main/resources/bdd-steps.json
 │
 ├── scenario-exploratory/          # Конфигурация и шаг Exploratory-сценариев (движка нет)
 │   ├── build.gradle
@@ -205,7 +211,7 @@ web_evaluator/
 ├── PROJECT_STRUCTURE.md           # Этот файл
 ├── README.md                      # Пустой
 ├── run.json                       # Пример JSON-запроса
-└── settings.gradle                # Подключение 15 модулей; scenario-bdd закомментирован
+└── settings.gradle                # Подключение 15 модулей; scenario-bdd подключён
 ```
 
 Каталоги `build/`, `.gradle/`, `.idea/` и внешние библиотеки IDE в структуру не включены.
@@ -217,14 +223,14 @@ web_evaluator/
 | **Ядро** | `app`, `core`, `api`, `security` | Точка входа и конфигурация Spring Boot, доменные сущности и интерфейсы, REST-контроллеры/DTO, URL-политики |
 | **Аутентификация** | `auth`, `credentials` | JWT, API-ключи, создание администратора; DTO эфемерных учётных данных |
 | **Оркестрация** | `orchestrator`, `reporting` | Жизненный цикл задач, планировщик, воркер, движок `MONKEY_AI`, RAG и переиндексация; отчёты, S3-артефакты и векторное хранилище |
-| **Сценарии** | `scenario-monkey`, `scenario-exploratory`, `scenario-ai`, `scenario-bdd` | Реализован `MonkeyScenarioEngine` (`MONKEY`); `scenario-exploratory` и `scenario-ai` содержат только конфигурацию/шаги; `scenario-bdd` отключён в `settings.gradle` |
+| **Сценарии** | `scenario-monkey`, `scenario-exploratory`, `scenario-ai`, `scenario-bdd` | Реализованы `MonkeyScenarioEngine` (`MONKEY`) и `BddScenarioEngine` (`BDD`, без AI); `scenario-exploratory` и `scenario-ai` содержат только конфигурацию/шаги |
 | **Инфраструктура** | `ui-actions`, `crawler`, `ai-gateway`, `oracle` | Playwright-обёртка, кредитные данные и dHash; заготовки `crawler`/`oracle`; интеграция с AI-провайдерами |
 | **Frontend** | `admin-ui/`, `landing/` | Статическая админ-панель (HTML/CSS/JS, раздаётся Nginx по `/admin/`); статическая лендинг-страница |
 
 ## Важные особенности структуры
 
-- `ScenarioRegistry` ищет движок по имени бина `<scenarioType.name().toLowerCase()>ScenarioEngine`. Сейчас движки есть только для `MONKEY` (`MonkeyScenarioEngine` в `scenario-monkey`) и `MONKEY_AI` (`MonkeyAiScenarioEngine` в `orchestrator`).
-- Для `EXPLORATORY`, `AI_DRIVEN` и `BDD` реализаций `ScenarioEngine` нет — соответствующие задачи завершаются ошибкой `No engine for scenario type`.
+- `ScenarioRegistry` ищет движок по имени бина `<scenarioType.name().toLowerCase()>ScenarioEngine`. Сейчас движки есть для `MONKEY` (`MonkeyScenarioEngine` в `scenario-monkey`), `MONKEY_AI` (`MonkeyAiScenarioEngine` в `orchestrator`) и `BDD` (`BddScenarioEngine` в `scenario-bdd`).
+- Для `EXPLORATORY` и `AI_DRIVEN` реализаций `ScenarioEngine` нет — соответствующие задачи завершаются ошибкой `No engine for scenario type`.
 - В `core` есть JPA-сущность `com.webevaluator.core.domain.Credential` (таблица `credentials`, используется `CredentialRepository` в `auth`), а модуль `credentials` содержит одноимённый DTO `com.webevaluator.credentials.Credential` для эфемерных учётных данных в `Job.credential_data`.
-- Подклассы шагов сценариев должны быть вручную зарегистрированы как Jackson-подтипы в `app/src/main/java/com/webevaluator/app/config/JacksonConfig.java` (сейчас `MonkeyScenarioStep` и `ExploratoryScenarioStep`).
+- Подклассы шагов сценариев должны быть вручную зарегистрированы как Jackson-подтипы в `app/src/main/java/com/webevaluator/app/config/JacksonConfig.java` (сейчас `MonkeyScenarioStep`, `ExploratoryScenarioStep` и `BddScenarioStep`).
 - `PlaywrightActionsTest` в `ui-actions` исключён из Gradle-задачи `test` в `ui-actions/build.gradle`, поэтому `./gradlew build` его не запускает.
