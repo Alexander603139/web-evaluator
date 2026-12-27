@@ -192,6 +192,7 @@
         validateBddSteps: (stepsText) => apiFetch('/api/v1/bdd/validate', {
             method: 'POST', body: JSON.stringify({ stepsText })
         }),
+        getBddSteps: () => apiFetch('/api/v1/bdd/steps'),
 
         // RAG reindex
         startRagReindex: () => apiFetch('/api/v1/rag/reindex', { method: 'POST' }),

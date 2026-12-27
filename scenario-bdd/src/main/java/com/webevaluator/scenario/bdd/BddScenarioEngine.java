@@ -32,6 +32,9 @@ public class BddScenarioEngine implements ScenarioEngine {
     public ScenarioResult execute(ScenarioContext context) {
         BddScenarioConfig config = parseConfig(context.getScenarioConfig());
         BddParser.ParsedScenario scenario = parser.parse(config.getStepsText());
+        if (scenario.steps().isEmpty()) {
+            throw new IllegalStateException("нет шагов");
+        }
         long actualSeed = config.getSeed() != null ? config.getSeed() : new Random().nextLong();
 
         PlaywrightActions playwright = new PlaywrightActions();

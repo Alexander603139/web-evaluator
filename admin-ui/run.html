@@ -53,9 +53,12 @@
             <div id="bdd-block" class="card mb-4" style="display: none; background: var(--bg-alt);">
                 <div class="form-group">
                     <label for="bdd-steps">Шаги</label>
-                    <textarea class="textarea" id="bdd-steps" rows="10"
-                              placeholder="нажимаю на кнопку «Войти»"></textarea>
-                    <div class="hint">Одна строка — один шаг. Можно загрузить файл .txt или .json. Нераспознанные шаги не останавливают запуск: они будут отмечены как ошибки.</div>
+                    <div class="bdd-suggest-wrap">
+                        <textarea class="textarea" id="bdd-steps" rows="10"
+                                  placeholder="нажимаю на кнопку «Войти»"></textarea>
+                        <ul id="bdd-suggest" class="bdd-suggest" role="listbox"></ul>
+                    </div>
+                    <div class="hint">Одна строка — один шаг. Можно загрузить файл .txt или .json. Нераспознанные шаги не останавливают запуск: они будут отмечены как ошибки. В начале строки появляется список команд: выберите мышью или стрелками ↑/↓ и нажмите Tab.</div>
                 </div>
                 <div class="flex" style="gap: 8px; flex-wrap: wrap;">
                     <button type="button" class="btn btn-secondary btn-sm" id="bdd-upload-btn">Загрузить файл</button>

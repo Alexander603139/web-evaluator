@@ -346,6 +346,7 @@
     const bddConfigHints = document.getElementById('bdd-config-hints');
 
     function toggleBddBlock() {
+        closeBddSuggest();
         const isBdd = scenarioTypeSelect.value === 'BDD';
         bddBlock.style.display = isBdd ? 'block' : 'none';
         monkeyConfigHints.style.display = isBdd ? 'none' : 'flex';
@@ -376,6 +377,177 @@
     bddStepsInput.addEventListener('input', () => {
         bddValidationBox.innerHTML = '';
     });
+
+    // --- BDD: подсказки команд в начале строки ---
+    const bddSuggestBox = document.getElementById('bdd-suggest');
+    const bddWrap = bddSuggestBox.parentElement;
+    const bddMirror = document.createElement('div');
+    bddMirror.className = 'bdd-mirror';
+    bddWrap.appendChild(bddMirror);
+
+    const BDD_MIRROR_PROPS = ['boxSizing', 'width', 'fontFamily', 'fontSize', 'fontWeight', 'fontStyle',
+        'letterSpacing', 'lineHeight', 'wordSpacing', 'textIndent', 'paddingTop', 'paddingRight',
+        'paddingBottom', 'paddingLeft', 'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth'];
+    const BDD_SUGGEST_LIMIT = 12;
+    let bddCommands = [];
+    let bddMatches = [];
+    let bddActive = 0;
+    let bddReplaceFrom = 0;
+
+    async function loadBddCommands() {
+        try {
+            const defs = await window.wev.api.getBddSteps();
+            bddCommands = [];
+            (defs || []).forEach(def => {
+                (def.keywords || []).forEach(keyword => {
+                    bddCommands.push({
+                        keyword,
+                        lower: keyword.toLowerCase(),
+                        template: buildBddTemplate(keyword, def)
+                    });
+                });
+            });
+        } catch (e) {
+            console.warn('Список BDD-команд не загружен:', e);
+        }
+    }
+
+    function buildBddTemplate(keyword, def) {
+        let text = keyword;
+        let start = -1;
+        let end = -1;
+        const sep = () => { if (!text.endsWith(' ')) text += ' '; };
+        (def.args || []).forEach(arg => {
+            if (arg.prefix) { sep(); text += arg.prefix; }
+            sep();
+            const pos = text.length;
+            let fill = '';
+            let inner = 0;
+            if (['text', 'value', 'expected'].includes(arg.type)) { fill = '""'; inner = 1; }
+            else if (['target', 'selector'].includes(arg.type)) { fill = '()'; inner = 1; }
+            else if (arg.type === 'number') { fill = '0'; }
+            text += fill;
+            if (start < 0) {
+                start = pos + inner;
+                end = start + (arg.type === 'number' ? 1 : 0);
+            }
+        });
+        if (def.suffix) { sep(); text += def.suffix; }
+        if (start < 0) start = end = text.length;
+        return { text, start, end };
+    }
+
+    function closeBddSuggest() {
+        bddSuggestBox.classList.remove('is-open');
+        bddMatches = [];
+    }
+
+    function updateBddSuggest() {
+        if (bddStepsInput.selectionStart !== bddStepsInput.selectionEnd || bddCommands.length === 0) {
+            return closeBddSuggest();
+        }
+        const caret = bddStepsInput.selectionStart;
+        const before = bddStepsInput.value.slice(0, caret);
+        const lineStart = before.lastIndexOf('\n') + 1;
+        const lineBefore = before.slice(lineStart);
+        const typed = lineBefore.trimStart();
+        const lower = typed.toLowerCase();
+        if (!lower) return closeBddSuggest();
+        if (lower.endsWith(' ') && bddCommands.some(c => c.lower === lower.trimEnd())) {
+            return closeBddSuggest();
+        }
+        bddMatches = bddCommands.filter(c => c.lower.startsWith(lower)).slice(0, BDD_SUGGEST_LIMIT);
+        if (bddMatches.length === 0) return closeBddSuggest();
+        bddReplaceFrom = lineStart + (lineBefore.length - typed.length);
+        bddActive = 0;
+        renderBddSuggest();
+    }
+
+    function renderBddSuggest() {
+        bddSuggestBox.innerHTML = '';
+        bddMatches.forEach((item, i) => {
+            const li = document.createElement('li');
+            const kw = document.createElement('span');
+            kw.className = 'kw';
+            kw.textContent = item.keyword;
+            const rest = document.createElement('span');
+            rest.className = 'args';
+            rest.textContent = item.template.text.slice(item.keyword.length);
+            li.append(kw, rest);
+            li.addEventListener('mousemove', () => setBddActive(i));
+            li.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                insertBddSuggest(i);
+            });
+            bddSuggestBox.appendChild(li);
+        });
+        bddSuggestBox.classList.add('is-open');
+        setBddActive(bddActive);
+        positionBddSuggest();
+    }
+
+    function setBddActive(i) {
+        bddActive = i;
+        [...bddSuggestBox.children].forEach((li, idx) => {
+            li.classList.toggle('is-active', idx === i);
+        });
+        const active = bddSuggestBox.children[i];
+        if (active) active.scrollIntoView({ block: 'nearest' });
+    }
+
+    function positionBddSuggest() {
+        const cs = getComputedStyle(bddStepsInput);
+        BDD_MIRROR_PROPS.forEach(p => { bddMirror.style[p] = cs[p]; });
+        bddMirror.textContent = bddStepsInput.value.slice(0, bddStepsInput.selectionStart);
+        const marker = document.createElement('span');
+        marker.textContent = '\u200b';
+        bddMirror.appendChild(marker);
+
+        const lineHeight = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.5;
+        const top = marker.offsetTop - bddStepsInput.scrollTop + lineHeight + 4;
+        const maxLeft = Math.max(0, bddWrap.clientWidth - bddSuggestBox.offsetWidth);
+        const left = Math.min(marker.offsetLeft, maxLeft);
+        bddSuggestBox.style.top = top + 'px';
+        bddSuggestBox.style.left = left + 'px';
+    }
+
+    function insertBddSuggest(i) {
+        const item = bddMatches[i];
+        if (!item) return;
+        const v = bddStepsInput.value;
+        const caret = bddStepsInput.selectionStart;
+        const tpl = item.template;
+        bddStepsInput.value = v.slice(0, bddReplaceFrom) + tpl.text + v.slice(caret);
+        closeBddSuggest();
+        bddValidationBox.innerHTML = '';
+        bddStepsInput.focus();
+        bddStepsInput.setSelectionRange(bddReplaceFrom + tpl.start, bddReplaceFrom + tpl.end);
+    }
+
+    bddStepsInput.addEventListener('keydown', (e) => {
+        if (!bddSuggestBox.classList.contains('is-open')) return;
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            setBddActive((bddActive + 1) % bddMatches.length);
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            setBddActive((bddActive - 1 + bddMatches.length) % bddMatches.length);
+        } else if (e.key === 'Tab' && !e.shiftKey) {
+            e.preventDefault();
+            insertBddSuggest(bddActive);
+        } else if (e.key === 'Escape') {
+            closeBddSuggest();
+        }
+    });
+    bddStepsInput.addEventListener('input', updateBddSuggest);
+    bddStepsInput.addEventListener('click', updateBddSuggest);
+    bddStepsInput.addEventListener('keyup', (e) => {
+        if (['ArrowUp', 'ArrowDown', 'Tab', 'Enter', 'Escape'].includes(e.key)) return;
+        updateBddSuggest();
+    });
+    bddStepsInput.addEventListener('blur', closeBddSuggest);
+
+    loadBddCommands();
 
     bddValidateBtn.addEventListener('click', async () => {
         window.wev.hideMessage(msg);

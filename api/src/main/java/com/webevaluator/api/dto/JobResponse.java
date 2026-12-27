@@ -1,5 +1,6 @@
 package com.webevaluator.api.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.webevaluator.core.domain.JobStatus;
 import com.webevaluator.core.domain.ScenarioType;
 import lombok.Builder;
@@ -61,5 +62,11 @@ public class JobResponse {
         private List<String> errors;
         private String inputValue;
         private String screenshotFile;
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private String gherkinLine;
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private String expected;
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private String actual;
     }
 }

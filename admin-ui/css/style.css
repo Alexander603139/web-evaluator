@@ -389,6 +389,47 @@ code, pre, .mono {
     border: 1px solid var(--border);
 }
 
+/* ============ BDD command suggestions ============ */
+.bdd-suggest-wrap { position: relative; }
+.bdd-mirror {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+}
+.bdd-suggest {
+    display: none;
+    position: absolute;
+    z-index: 10;
+    margin: 0;
+    padding: 4px 0;
+    list-style: none;
+    min-width: 260px;
+    max-width: 100%;
+    max-height: 240px;
+    overflow-y: auto;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-md);
+    font-family: var(--font-mono);
+    font-size: 13px;
+}
+.bdd-suggest.is-open { display: block; }
+.bdd-suggest li {
+    padding: 6px 10px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.bdd-suggest li.is-active { background: var(--bg-hover); }
+.bdd-suggest .kw { font-weight: 600; color: var(--text); }
+.bdd-suggest .args { color: var(--text-muted); }
+
 /* ============ Spinner ============ */
 .spinner {
     display: inline-block;
