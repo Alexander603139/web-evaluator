@@ -62,6 +62,11 @@
 
         EXPLORATORY: JSON.stringify({
             maxPages: 10, stayOnDomain: true
+        }, null, 2),
+
+        BDD: JSON.stringify({
+            elementTimeoutMs: 3000, navigationTimeoutMs: 30000,
+            stopOnFailure: false, screenshotOnFailure: true
         }, null, 2)
     };
 
@@ -78,6 +83,7 @@
         scenarioConfigTextarea.value = defaults[t] || '{}';
         toggleMonkeyAiBlock();
         toggleErrorScreenshots();
+        toggleBddBlock();
         refreshAiDisabled();
     });
 
@@ -131,6 +137,16 @@
         if ((scenarioType === 'MONKEY' || scenarioType === 'MONKEY_AI') && errorScreenshotsCb.checked) {
             const base = JSON.parse(scenarioConfig);
             base.errorScreenshots = true;
+            scenarioConfig = JSON.stringify(base);
+        }
+
+        if (scenarioType === 'BDD') {
+            const stepsText = bddStepsInput.value.trim();
+            if (!stepsText) {
+                return window.wev.showMessage(msg, 'Добавьте хотя бы один шаг', 'error');
+            }
+            const base = JSON.parse(scenarioConfig);
+            base.stepsText = stepsText;
             scenarioConfig = JSON.stringify(base);
         }
 
@@ -311,6 +327,111 @@
     commentInput.addEventListener('input', refreshAiDisabled);
     scenarioConfigTextarea.addEventListener('input', () => refreshAiDisabled());
     scenarioConfigTextarea.addEventListener('blur', () => refreshAiDisabled());
+
+    // ============ BDD ============
+    const bddBlock = document.getElementById('bdd-block');
+    const bddStepsInput = document.getElementById('bdd-steps');
+    const bddFileInput = document.getElementById('bdd-file');
+    const bddUploadBtn = document.getElementById('bdd-upload-btn');
+    const bddValidateBtn = document.getElementById('bdd-validate-btn');
+    const bddValidationBox = document.getElementById('bdd-validation');
+    const monkeyConfigHints = document.getElementById('monkey-config-hints');
+
+    function toggleBddBlock() {
+        const isBdd = scenarioTypeSelect.value === 'BDD';
+        bddBlock.style.display = isBdd ? 'block' : 'none';
+        monkeyConfigHints.style.display = isBdd ? 'none' : 'flex';
+    }
+
+    bddUploadBtn.addEventListener('click', () => bddFileInput.click());
+
+    bddFileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        e.target.value = '';
+        if (!file) return;
+
+        const name = file.name.toLowerCase();
+        if (!name.endsWith('.txt') && !name.endsWith('.json')) {
+            return window.wev.showMessage(msg, 'Поддерживаются только файлы .txt и .json', 'error');
+        }
+
+        const reader = new FileReader();
+        reader.onload = () => {
+            bddStepsInput.value = reader.result;
+            bddValidationBox.innerHTML = '';
+        };
+        reader.onerror = () => window.wev.showMessage(msg, 'Не удалось прочитать файл', 'error');
+        reader.readAsText(file, 'UTF-8');
+    });
+
+    bddStepsInput.addEventListener('input', () => {
+        bddValidationBox.innerHTML = '';
+    });
+
+    bddValidateBtn.addEventListener('click', async () => {
+        window.wev.hideMessage(msg);
+        const stepsText = bddStepsInput.value.trim();
+        if (!stepsText) {
+            return window.wev.showMessage(msg, 'Введите шаги для проверки', 'error');
+        }
+
+        const orig = bddValidateBtn.textContent;
+        bddValidateBtn.disabled = true;
+        bddValidateBtn.innerHTML = '<span class="spinner"></span> Проверка…';
+        try {
+            const res = await window.wev.api.validateBddSteps(stepsText);
+            renderBddValidation(res);
+        } catch (err) {
+            window.wev.showMessage(msg, 'Ошибка проверки шагов: ' + (err.message || err), 'error');
+        } finally {
+            bddValidateBtn.textContent = orig;
+            bddValidateBtn.disabled = false;
+        }
+    });
+
+    function renderBddValidation(res) {
+        bddValidationBox.innerHTML = '';
+
+        const summary = document.createElement('div');
+        summary.className = res.valid ? 'alert alert-success' : 'alert alert-error';
+        summary.textContent = res.valid
+            ? 'Все шаги распознаны'
+            : 'Есть нераспознанные шаги или ошибки. Запуск возможен, такие шаги будут отмечены как ошибки.';
+        bddValidationBox.appendChild(summary);
+
+        (res.errors || []).forEach(text => {
+            const err = document.createElement('div');
+            err.className = 'alert alert-error';
+            err.textContent = text;
+            bddValidationBox.appendChild(err);
+        });
+
+        const list = document.createElement('ul');
+        list.style.cssText = 'list-style: none; padding: 0; margin: 0;';
+        (res.steps || []).forEach(s => {
+            const li = document.createElement('li');
+            li.style.cssText = 'padding: 4px 0; font-size: 14px; display: flex; gap: 8px;';
+
+            const mark = document.createElement('span');
+            mark.textContent = s.recognized ? '✓' : '✗';
+            mark.style.color = s.recognized ? 'var(--accent-hover)' : 'var(--danger)';
+            mark.style.fontWeight = '600';
+
+            const line = document.createElement('span');
+            line.textContent = s.line;
+            line.style.fontFamily = 'var(--font-mono)';
+
+            li.append(mark, line);
+            if (!s.recognized && s.reason) {
+                const reason = document.createElement('span');
+                reason.textContent = '— ' + s.reason;
+                reason.style.color = 'var(--text-muted)';
+                li.appendChild(reason);
+            }
+            list.appendChild(li);
+        });
+        bddValidationBox.appendChild(list);
+    }
 
     // Проверка модели по кнопке
     document.querySelectorAll('[data-test-role]').forEach(btn => {

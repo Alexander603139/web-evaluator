@@ -46,7 +46,23 @@
                     <option value="MONKEY">MONKEY (случайные действия)</option>
                     <option value="MONKEY_AI">MONKEY-AI (умное хаотичное тестирование)</option>
                     <option value="EXPLORATORY">EXPLORATORY (обход ссылок)</option>
+                    <option value="BDD">BDD (шаги сценария, без AI)</option>
                 </select>
+            </div>
+
+            <div id="bdd-block" class="card mb-4" style="display: none; background: var(--bg-alt);">
+                <div class="form-group">
+                    <label for="bdd-steps">Шаги</label>
+                    <textarea class="textarea" id="bdd-steps" rows="10"
+                              placeholder="нажимаю на кнопку «Войти»"></textarea>
+                    <div class="hint">Одна строка — один шаг. Можно загрузить файл .txt или .json. Нераспознанные шаги не останавливают запуск: они будут отмечены как ошибки.</div>
+                </div>
+                <div class="flex" style="gap: 8px; flex-wrap: wrap;">
+                    <button type="button" class="btn btn-secondary btn-sm" id="bdd-upload-btn">Загрузить файл</button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="bdd-validate-btn">Проверить</button>
+                    <input type="file" id="bdd-file" accept=".txt,.json" style="display: none;">
+                </div>
+                <div id="bdd-validation" style="margin-top: 12px;"></div>
             </div>
 
             <div class="form-group" id="error-screenshots-group">
@@ -74,7 +90,7 @@
                   "blacklistSelectors": ["#logout", ".btn-delete"],
                   "stopOnFailure": false
                 }</textarea>
-                <div class="hint" style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; align-items: center;">
+                <div id="monkey-config-hints" class="hint" style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; align-items: center;">
                     <span title="Зерно генерации (null - авто)" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">seed</span>
                     <span title="Максимальное количество действий" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">totalActions</span>
                     <span title="Максимальное время выполнения (сек)" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">maxDurationSeconds</span>
