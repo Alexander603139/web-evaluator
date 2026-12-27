@@ -19,7 +19,7 @@ class BddParserTest {
     @Test
     void parsesPlainTextSteps() {
         BddParser.ParsedScenario result = parser.parse(
-                "открываю страницу https://example.com\n" +
+                "нажимаю на кнопку #login\n" +
                 "заголовок страницы равен Example Domain");
 
         assertThat(result.format()).isEqualTo(BddParser.Format.PLAIN);
@@ -27,8 +27,8 @@ class BddParserTest {
 
         BddParser.ParsedStep open = result.steps().get(0);
         assertThat(open.recognized()).isTrue();
-        assertThat(open.action()).isEqualTo("navigate");
-        assertThat(open.args()).containsEntry("url", "https://example.com");
+        assertThat(open.action()).isEqualTo("click");
+        assertThat(open.args()).containsEntry("target", "#login");
 
         BddParser.ParsedStep title = result.steps().get(1);
         assertThat(title.recognized()).isTrue();
@@ -40,7 +40,7 @@ class BddParserTest {
     void skipsBlankLinesAndHashComments() {
         BddParser.ParsedScenario result = parser.parse(
                 "# комментарий\n\n" +
-                "открываю страницу https://example.com\n");
+                "нажимаю на кнопку #login\n");
 
         assertThat(result.format()).isEqualTo(BddParser.Format.PLAIN);
         assertThat(result.steps()).hasSize(1);
@@ -52,7 +52,7 @@ class BddParserTest {
         BddParser.ParsedScenario result = parser.parse(
                 "Feature: Логин\n" +
                 "  Scenario: Успешный вход\n" +
-                "    Given открываю страницу https://example.com\n" +
+                "    Given нажимаю на кнопку #start\n" +
                 "    When ввожу текст admin в поле #username\n" +
                 "    And нажимаю на кнопку button[type=submit]\n" +
                 "    Then заголовок страницы равен Dashboard");
@@ -122,30 +122,30 @@ class BddParserTest {
     }
 
     @Test
-    void reportsUrlWithoutHttps() {
-        BddParser.ParsedStep step = parser.parse("открываю страницу http://example.com").steps().get(0);
+    void navigateIsNoLongerACommand() {
+        BddParser.ParsedStep step = parser.parse("открываю страницу https://example.com").steps().get(0);
 
         assertThat(step.recognized()).isFalse();
-        assertThat(step.reason()).contains("url");
+        assertThat(step.reason()).isEqualTo("Команда не распознана");
     }
 
     @Test
     void parsesJsonStepsObject() {
         BddParser.ParsedScenario result = parser.parse(
                 "{\"steps\":[" +
-                "{\"action\":\"navigate\",\"url\":\"https://example.com\"}," +
+                "{\"action\":\"click\",\"target\":\"#login\"}," +
                 "{\"action\":\"assertTitle\",\"expected\":\"Dashboard\"}]}");
 
         assertThat(result.format()).isEqualTo(BddParser.Format.JSON);
         assertThat(result.steps()).hasSize(2);
         assertThat(result.steps()).allMatch(BddParser.ParsedStep::recognized);
-        assertThat(result.steps().get(0).args()).containsEntry("url", "https://example.com");
+        assertThat(result.steps().get(0).args()).containsEntry("target", "#login");
         assertThat(result.steps().get(1).args()).containsEntry("expected", "Dashboard");
     }
 
     @Test
     void parsesJsonArrayOfStrings() {
-        BddParser.ParsedScenario result = parser.parse("[\"открываю страницу https://example.com\"]");
+        BddParser.ParsedScenario result = parser.parse("[\"нажимаю на кнопку #login\"]");
 
         assertThat(result.format()).isEqualTo(BddParser.Format.JSON);
         assertThat(result.steps()).hasSize(1);
@@ -162,10 +162,10 @@ class BddParserTest {
 
     @Test
     void reportsMissingJsonArgument() {
-        BddParser.ParsedStep step = parser.parse("{\"steps\":[{\"action\":\"navigate\"}]}").steps().get(0);
+        BddParser.ParsedStep step = parser.parse("{\"steps\":[{\"action\":\"click\"}]}").steps().get(0);
 
         assertThat(step.recognized()).isFalse();
-        assertThat(step.reason()).isEqualTo("Отсутствует аргумент 'url'");
+        assertThat(step.reason()).isEqualTo("Отсутствует аргумент 'target'");
     }
 
     @Test

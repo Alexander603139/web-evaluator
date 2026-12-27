@@ -19,6 +19,8 @@ import com.webevaluator.orchestrator.repository.JobRepository;
 import com.webevaluator.orchestrator.service.RagIndexService;
 import com.webevaluator.scenario.monkey.DuringRunHook;
 import com.webevaluator.scenario.monkey.MonkeyScenarioEngine;
+import com.webevaluator.credentials.CredentialType;
+import com.webevaluator.uiactions.CredentialApplier;
 import com.webevaluator.uiactions.PlaywrightActions;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -51,6 +53,7 @@ public class MonkeyAiScenarioEngine implements ScenarioEngine {
     private final ObjectMapper objectMapper;
     private final ChatService chatService;
     private final PostRunService postRunService;
+    private final CredentialApplier credentialApplier;
 
     @Override
     public ScenarioResult execute(ScenarioContext context) {
@@ -95,8 +98,12 @@ public class MonkeyAiScenarioEngine implements ScenarioEngine {
         // 3. Отдельный браузер → pageSignature
         try (PlaywrightActions pre = new PlaywrightActions()) {
             pre.setTimeouts(3000, 30000);
+            credentialApplier.applyHeaders(pre, context.getCredential());
             pre.navigate(context.getTargetUrl());
             pre.waitForLoadState("domcontentloaded");
+            if (context.getCredential() != null && context.getCredential().getType() == CredentialType.FORM_LOGIN) {
+                credentialApplier.applyForm(pre, context.getCredential());
+            }
             pageSignature = pre.collectPageSignature();
             log.info("MONKEY_AI: pageSignature collected ({} chars)", pageSignature != null ? pageSignature.length() : 0);
         } catch (Exception e) {

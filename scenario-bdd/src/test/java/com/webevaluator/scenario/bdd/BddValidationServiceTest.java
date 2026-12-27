@@ -19,7 +19,7 @@ class BddValidationServiceTest {
     @Test
     void validScenarioIsValid() {
         BddValidationResult result = service.validate(
-                "открываю страницу https://example.com\n" +
+                "нажимаю на кнопку #login\n" +
                 "заголовок страницы равен Example Domain");
 
         assertThat(result.valid()).isTrue();

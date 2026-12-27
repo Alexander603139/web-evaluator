@@ -2,11 +2,6 @@
   "version": 1,
   "steps": [
     {
-      "action": "navigate",
-      "keywords": ["открываю страницу", "открыть страницу"],
-      "args": [ { "name": "url", "type": "url" } ]
-    },
-    {
       "action": "click",
       "keywords": ["нажимаю на кнопку", "кликаю по"],
       "args": [ { "name": "target", "type": "target" } ]

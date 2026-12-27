@@ -1,6 +1,7 @@
 package com.webevaluator.uiactions;
 
 import com.microsoft.playwright.*;
+import com.microsoft.playwright.options.WaitForSelectorState;
 import com.microsoft.playwright.options.WaitUntilState;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
@@ -339,6 +340,11 @@ public class PlaywrightActions implements AutoCloseable {
 
     public boolean isVisible(String selector) {
         return page.locator(selector).isVisible();
+    }
+
+    public void waitForVisible(String selector) {
+        page.locator(selector).first().waitFor(new Locator.WaitForOptions()
+                .setState(WaitForSelectorState.VISIBLE));
     }
 
     @Override
