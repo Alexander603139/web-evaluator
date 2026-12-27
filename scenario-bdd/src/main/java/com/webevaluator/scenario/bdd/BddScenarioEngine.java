@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Random;
 
 @Slf4j
 @Component
@@ -31,6 +32,7 @@ public class BddScenarioEngine implements ScenarioEngine {
     public ScenarioResult execute(ScenarioContext context) {
         BddScenarioConfig config = parseConfig(context.getScenarioConfig());
         BddParser.ParsedScenario scenario = parser.parse(config.getStepsText());
+        long actualSeed = config.getSeed() != null ? config.getSeed() : new Random().nextLong();
 
         PlaywrightActions playwright = new PlaywrightActions();
         playwright.setTimeouts(config.getElementTimeoutMs(), config.getNavigationTimeoutMs());
@@ -45,13 +47,27 @@ public class BddScenarioEngine implements ScenarioEngine {
                 credentialApplier.applyForm(playwright, context.getCredential());
             }
 
-            int n = 1;
+            long startTime = System.currentTimeMillis();
+            long maxDurationMillis = config.getMaxDurationSeconds() * 1000L;
             for (BddParser.ParsedStep ps : scenario.steps()) {
-                BddScenarioStep step = runStep(n++, ps, playwright, config, context);
+                if (System.currentTimeMillis() - startTime > maxDurationMillis) {
+                    log.info("BDD reached max duration limit");
+                    steps.add(BddScenarioStep.builder()
+                            .stepNumber(steps.size() + 1).action("timeout").status("failed")
+                            .errors(List.of("Превышено максимальное время выполнения: "
+                                    + config.getMaxDurationSeconds() + " с"))
+                            .timestamp(OffsetDateTime.now())
+                            .build());
+                    break;
+                }
+                BddScenarioStep step = runStep(steps.size() + 1, ps, playwright, context);
                 steps.add(step);
                 if ("failed".equals(step.getStatus()) && config.isStopOnFailure()) {
                     log.warn("BDD stopped early due to failure (stopOnFailure=true)");
                     break;
+                }
+                if (config.getThrottleMs() > 0) {
+                    throttle(config.getThrottleMs());
                 }
             }
         } catch (Exception e) {
@@ -76,13 +92,13 @@ public class BddScenarioEngine implements ScenarioEngine {
                 .totalSteps(steps.size())
                 .errorCount(errorCount)
                 .goalAchieved(errorCount == 0)
-                .seed(null)
+                .seed(actualSeed)
                 .steps(steps)
                 .build();
     }
 
     private BddScenarioStep runStep(int n, BddParser.ParsedStep ps, PlaywrightActions playwright,
-                                    BddScenarioConfig config, ScenarioContext context) {
+                                    ScenarioContext context) {
         OffsetDateTime now = OffsetDateTime.now();
         if (!ps.recognized()) {
             String reason = ps.reason() != null ? ps.reason() : "Шаг не распознан";
@@ -116,7 +132,7 @@ public class BddScenarioEngine implements ScenarioEngine {
             status = "failed";
             errors = List.of(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
 
-            if (config.isScreenshotOnFailure() && context.getArtifactUploader() != null) {
+            if (context.getArtifactUploader() != null) {
                 try {
                     String filename = "step_" + n + "_screenshot.png";
                     screenshotUrl = context.getArtifactUploader().uploadArtifact(
@@ -134,6 +150,14 @@ public class BddScenarioEngine implements ScenarioEngine {
                 .expected(expected).actual(actual)
                 .screenshotUrl(screenshotUrl).screenshotFile(screenshotFile)
                 .build();
+    }
+
+    private static void throttle(int ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private record Check(String expected, String actual) {}

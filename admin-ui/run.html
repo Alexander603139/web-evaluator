@@ -46,7 +46,7 @@
                     <option value="MONKEY">MONKEY (случайные действия)</option>
                     <option value="MONKEY_AI">MONKEY-AI (умное хаотичное тестирование)</option>
                     <option value="EXPLORATORY">EXPLORATORY (обход ссылок)</option>
-                    <option value="BDD">BDD (шаги сценария, без AI)</option>
+                    <option value="BDD">BDD (шаги сценария)</option>
                 </select>
             </div>
 
@@ -106,6 +106,14 @@
                     <span title="Не уходить с домена" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">stayOnDomain</span>
                     <span title="Игнорируемые CSS-селекторы" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">blacklistSelectors</span>
                     <span title="Остановиться при первой ошибке" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">stopOnFailure</span>
+                </div>
+                <div id="bdd-config-hints" class="hint" style="display: none; flex-wrap: wrap; gap: 8px; margin-top: 8px; align-items: center;">
+                    <span title="Зерно для повторного запуска того же теста (null - авто)" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">seed</span>
+                    <span title="Максимальное время выполнения (сек) — защита от зависания" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">maxDurationSeconds</span>
+                    <span title="Пауза между шагами (мс), для имитации скорости человека" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">throttleMs</span>
+                    <span title="Время ожидания элемента на странице (мс)" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">elementTimeoutMs</span>
+                    <span title="Время ожидания загрузки страницы (мс)" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">navigationTimeoutMs</span>
+                    <span title="Остановиться при первой ошибке шага" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">stopOnFailure</span>
                 </div>
             </div>
             <div class="form-group">

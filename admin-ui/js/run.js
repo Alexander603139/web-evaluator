@@ -65,8 +65,9 @@
         }, null, 2),
 
         BDD: JSON.stringify({
+            seed: null, maxDurationSeconds: 300, throttleMs: 0,
             elementTimeoutMs: 3000, navigationTimeoutMs: 30000,
-            stopOnFailure: false, screenshotOnFailure: true
+            stopOnFailure: false
         }, null, 2)
     };
 
@@ -75,7 +76,7 @@
 
     function toggleErrorScreenshots() {
         const t = scenarioTypeSelect.value;
-        errorScreenshotsGroup.style.display = (t === 'MONKEY' || t === 'MONKEY_AI') ? 'block' : 'none';
+        errorScreenshotsGroup.style.display = (t === 'MONKEY' || t === 'MONKEY_AI' || t === 'BDD') ? 'block' : 'none';
     }
 
     scenarioTypeSelect.addEventListener('change', (e) => {
@@ -134,7 +135,7 @@
             }
         }
 
-        if ((scenarioType === 'MONKEY' || scenarioType === 'MONKEY_AI') && errorScreenshotsCb.checked) {
+        if ((scenarioType === 'MONKEY' || scenarioType === 'MONKEY_AI' || scenarioType === 'BDD') && errorScreenshotsCb.checked) {
             const base = JSON.parse(scenarioConfig);
             base.errorScreenshots = true;
             scenarioConfig = JSON.stringify(base);
@@ -142,12 +143,18 @@
 
         if (scenarioType === 'BDD') {
             const stepsText = bddStepsInput.value.trim();
-            if (!stepsText) {
+            const base = JSON.parse(scenarioConfig);
+            const hasSeed = base.seed !== null && base.seed !== undefined;
+            if (!stepsText && !hasSeed) {
                 return window.wev.showMessage(msg, 'Добавьте хотя бы один шаг', 'error');
             }
-            const base = JSON.parse(scenarioConfig);
-            base.stepsText = stepsText;
-            scenarioConfig = JSON.stringify(base);
+            if (stepsText) {
+                base.stepsText = stepsText;
+                scenarioConfig = JSON.stringify(base);
+            } else {
+                // Повтор по seed: бэкенд берёт шаги и параметры из исходной задачи, только если конфиг содержит seed и не больше двух полей
+                scenarioConfig = JSON.stringify({ seed: base.seed });
+            }
         }
 
         // Если MONKEY-AI: дописать aiOptions
@@ -336,11 +343,13 @@
     const bddValidateBtn = document.getElementById('bdd-validate-btn');
     const bddValidationBox = document.getElementById('bdd-validation');
     const monkeyConfigHints = document.getElementById('monkey-config-hints');
+    const bddConfigHints = document.getElementById('bdd-config-hints');
 
     function toggleBddBlock() {
         const isBdd = scenarioTypeSelect.value === 'BDD';
         bddBlock.style.display = isBdd ? 'block' : 'none';
         monkeyConfigHints.style.display = isBdd ? 'none' : 'flex';
+        bddConfigHints.style.display = isBdd ? 'flex' : 'none';
     }
 
     bddUploadBtn.addEventListener('click', () => bddFileInput.click());
