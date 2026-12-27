@@ -50,7 +50,7 @@
 | `name`      | `String`     | Человекочитаемое имя ключа.                          |
 | `keyHash`   | `String`     | SHA-256 хеш ключа (уникальный).                      |
 | `keyPrefix` | `String`     | Префикс ключа (`NOT NULL`, длина 12).                |
-| `isActive`  | `boolean`    | Флаг активности (заменяет логику отзыва).            |
+| `isActive`  | `boolean`    | Флаг активности. Аутентификация принимает только активные ключи. Отзыв физически удаляет строку, поэтому неактивных ключей в штатной работе не возникает. |
 | `lastUsedAt`| `OffsetDateTime` | Время последнего использования.                  |
 | `permissions`| `String`    | Метаданные прав (по умолчанию `"READ,WRITE"`).       |
 
@@ -97,7 +97,7 @@
 **DELETE `/api/v1/api-keys/{id}`**
 
 - Заголовок: `Authorization: Bearer <accessToken>`
-- Ответ: `204 No Content` (устанавливает `isActive = false`).
+- Ответ: `204 No Content`. Ключ физически удаляется из таблицы `api_keys` (`apiKeyRepository.delete`), история `lastUsedAt` для него теряется.
 
 **POST `/api/v1/runs`**
 
@@ -112,7 +112,7 @@
 
 - **Обработка ошибок в фильтрах:** `ApiKeyAuthenticationFilter` выбрасывает `BadCredentialsException` при невалидном ключе, а не использует `response.sendError()`. Это позволяет `AuthenticationEntryPoint` перехватить исключение и вернуть корректный JSON-ответ с сообщением об ошибке, вместо стандартного HTML-ответа сервера.
 
-- **Техническое наблюдение:** В файле `ApiKeyRepository.java` на данный момент присутствует метод `List<ApiKey> findByUserIdAndRevokedAtIsNull(UUID userId)`. Поскольку в сущности `ApiKey` используется поле `isActive`, а не `revokedAt`, этот метод не соответствует модели данных и может вызвать `PropertyReferenceException` при инициализации Spring Data JPA. Рекомендуется его удаление, если он не используется.
+- **Отзыв ключа удаляет строку:** `ApiKeyService.revokeApiKey` вызывает `apiKeyRepository.delete(apiKey)`. Колонка `revoked_at` из миграции `V2` не используется сущностью `ApiKey`, поэтому история отзывов в БД не хранится.
 
 ## 6. Проверки (Definition of Done)
 
@@ -123,7 +123,7 @@
 - `POST /api/v1/auth/login` возвращает валидные JWT-токены.
 - `POST /api/v1/api-keys` возвращает ключ, начинающийся с `wev_`, и запись появляется в БД с заполненным `key_prefix`.
 - `POST /api/v1/runs` с заголовком `X-API-Key` успешно создает задачу (`PENDING`).
-- `DELETE /api/v1/api-keys/{id}` отзывает ключ, и последующий запрос с этим же ключом возвращает `401 Unauthorized` с сообщением `"Invalid or revoked API Key"`.
+- `DELETE /api/v1/api-keys/{id}` удаляет ключ из `api_keys`, и последующий запрос с этим же ключом возвращает `401 Unauthorized` с сообщением `"Invalid or revoked API Key"`.
 
 ### Проверки на VPS
 

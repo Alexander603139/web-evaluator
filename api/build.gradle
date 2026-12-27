@@ -9,6 +9,7 @@ dependencies {
     api project(':reporting')
     implementation project(':auth')
     implementation project(':ai-gateway')
+    implementation project(':scenario-bdd')
 
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
