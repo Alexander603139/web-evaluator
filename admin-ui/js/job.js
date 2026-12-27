@@ -128,6 +128,15 @@
                     actionBadge = ' <span class="badge" style="background: rgba(245,158,11,0.15); color: #F59E0B; border-color: rgba(245,158,11,0.3);">Loop Breaker</span>';
                 }
 
+                let expectedHtml = '';
+                const expectedParts = [];
+                if (step.expected != null) expectedParts.push('ожидалось: ' + window.wev.escapeHtml(step.expected));
+                if (step.actual != null) expectedParts.push('получено: ' + window.wev.escapeHtml(step.actual));
+                if (expectedParts.length > 0) {
+                    expectedHtml = '<div class="text-muted text-xs mono" style="margin-top: 2px;">' +
+                    expectedParts.join(' · ') + '</div>';
+                }
+
                 let inputValueHtml = '';
                 if (step.inputValue) {
                     inputValueHtml = '<div class="text-muted text-xs mono" style="margin-top: 2px;">input: ' +
@@ -147,7 +156,7 @@
 
                 tr.innerHTML = `
           <td class="mono">${step.stepNumber}</td>
-          <td><div>${window.wev.escapeHtml(actionText)}${actionBadge}</div>${inputValueHtml}${errorsHtml}</td>
+          <td><div>${window.wev.escapeHtml(actionText)}${actionBadge}</div>${expectedHtml}${inputValueHtml}${errorsHtml}</td>
           <td><span class="badge ${statusClass(step.status)}">${step.status}</span></td>
           <td class="text-muted text-sm">${new Date(step.timestamp).toLocaleTimeString('ru-RU')}</td>
         `;
