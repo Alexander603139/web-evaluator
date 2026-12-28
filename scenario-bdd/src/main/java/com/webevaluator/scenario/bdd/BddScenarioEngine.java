@@ -29,6 +29,11 @@ public class BddScenarioEngine implements ScenarioEngine {
     private final CredentialApplier credentialApplier;
 
     @Override
+    public boolean supportsSeed() {
+        return true;
+    }
+
+    @Override
     public ScenarioResult execute(ScenarioContext context) {
         BddScenarioConfig config = parseConfig(context.getScenarioConfig());
         BddParser.ParsedScenario scenario = parser.parse(config.getStepsText());

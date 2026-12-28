@@ -1,6 +1,7 @@
 package com.webevaluator.orchestrator.repository;
 
 import com.webevaluator.core.domain.Job;
+import com.webevaluator.core.domain.ScenarioType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -13,7 +14,8 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
     List<Job> findByUserIdOrderByCreatedAtDesc(UUID userId);
 
     List<Job> findByUserId(UUID userId); // если еще нет
-    Optional<Job> findFirstBySeedOrderByCreatedAtDesc(Long seed); // Для поиска эталона по seed
+    Optional<Job> findFirstByUser_IdAndSeedAndScenarioTypeOrderByCreatedAtDesc(UUID userId, Long seed, ScenarioType scenarioType);
+    Optional<Job> findFirstByUser_IdAndSeedOrderByCreatedAtDesc(UUID userId, Long seed);
     void deleteByUserId(UUID userId);
 
     @Query(value = "SELECT * FROM jobs WHERE status = 'PENDING' ORDER BY created_at ASC LIMIT 1 FOR UPDATE SKIP LOCKED", nativeQuery = true)

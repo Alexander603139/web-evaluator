@@ -2,6 +2,7 @@ package com.webevaluator.api.controller;
 
 import com.webevaluator.auth.repository.UserRepository; // Используем тот репозиторий из модуля auth
 import com.webevaluator.core.domain.User;
+import com.webevaluator.core.exception.SecurityPolicyViolationException;
 import com.webevaluator.core.repository.RagReindexStatusRepository;
 import com.webevaluator.core.security.UrlSecurityPolicy;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -63,7 +64,12 @@ public class RunController {
 
     @PostMapping
     public ResponseEntity<RunResponse> createRun(@Valid @RequestBody RunRequest request) {
-        securityPolicy.validate(request.getUrl());
+        if (!jobService.isSeedRun(request.getScenarioConfig())) {
+            if (request.getUrl() == null || request.getUrl().isBlank()) {
+                throw new SecurityPolicyViolationException("URL is required");
+            }
+            securityPolicy.validate(request.getUrl());
+        }
 
         User currentUser = getCurrentUser();
 

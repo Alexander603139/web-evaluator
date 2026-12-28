@@ -45,7 +45,6 @@
                 <select class="select" id="scenarioType">
                     <option value="MONKEY">MONKEY (случайные действия)</option>
                     <option value="MONKEY_AI">MONKEY-AI (умное хаотичное тестирование)</option>
-                    <option value="EXPLORATORY">EXPLORATORY (обход ссылок)</option>
                     <option value="BDD">BDD (шаги сценария)</option>
                 </select>
             </div>
@@ -74,6 +73,9 @@
                 </label>
             </div>
 
+            <div id="seed-mode-msg" class="alert alert-info" style="display:none; margin-bottom: 16px;">
+                Запуск по seed: URL, шаги, скриншоты и AI-настройки берутся из исходной задачи с этим seed. Выберите тот же сценарий и введите креденшелы, если нужны.
+            </div>
             <div class="form-group">
                 <label for="scenarioConfig">Конфигурация (JSON)</label>
                 <textarea class="textarea" id="scenarioConfig" rows="16">{
@@ -127,10 +129,6 @@
             </div>
             <!-- Блок MONKEY-AI -->
             <div id="monkey-ai-block" style="display: none;">
-                <div id="seed-lock-msg" class="alert alert-info" style="display:none; margin-bottom: 16px;">
-                    При запуске по Seed используется точная копия конфигурации исходного теста — AI и RAG отключаются.
-                </div>
-
                 <div class="card mb-4" style="background: var(--bg-alt);">
                     <h2 class="card__title">AI-модели для запуска</h2>
                     <div id="models-status-msg" class="text-muted text-sm mb-4"></div>

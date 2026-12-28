@@ -60,10 +60,6 @@
             blacklistSelectors: ["#logout", ".btn-delete"], stopOnFailure: false
         }, null, 2),
 
-        EXPLORATORY: JSON.stringify({
-            maxPages: 10, stayOnDomain: true
-        }, null, 2),
-
         BDD: JSON.stringify({
             seed: null, maxDurationSeconds: 300, throttleMs: 0,
             elementTimeoutMs: 3000, navigationTimeoutMs: 30000,
@@ -86,6 +82,7 @@
         toggleErrorScreenshots();
         toggleBddBlock();
         refreshAiDisabled();
+        refreshSeedMode();
     });
 
     toggleErrorScreenshots();
@@ -101,14 +98,23 @@
         const scenarioType = document.getElementById('scenarioType').value;
         const configText = document.getElementById('scenarioConfig').value.trim();
 
-        // 1. Валидация URL
-        if (!url.startsWith('https://')) {
+        // 1. Конфиг: в режиме seed URL не нужен, он берётся из исходной задачи
+        const seedCheck = checkSeedConfig(configText);
+        if (seedCheck.error) {
+            return window.wev.showMessage(msg, seedCheck.error, 'error');
+        }
+        const seedRun = seedCheck.seedRun;
+
+        if (!seedRun && !url.startsWith('https://')) {
             return window.wev.showMessage(msg, 'URL должен начинаться с https://', 'error');
         }
 
         // 2. Валидация JSON
         let scenarioConfig = '{}';
-        if (configText) {
+        if (seedRun) {
+            // Исходный текст, без JSON.parse: иначе большой seed округлится
+            scenarioConfig = seedCheck.text;
+        } else if (configText) {
             try {
                 // Убираем запятые перед закрывающей скобкой
                 let cleanConfig = configText.replace(/,\s*}/g, '}');
@@ -135,30 +141,24 @@
             }
         }
 
-        if ((scenarioType === 'MONKEY' || scenarioType === 'MONKEY_AI' || scenarioType === 'BDD') && errorScreenshotsCb.checked) {
+        if (!seedRun && (scenarioType === 'MONKEY' || scenarioType === 'MONKEY_AI' || scenarioType === 'BDD') && errorScreenshotsCb.checked) {
             const base = JSON.parse(scenarioConfig);
             base.errorScreenshots = true;
             scenarioConfig = JSON.stringify(base);
         }
 
-        if (scenarioType === 'BDD') {
+        if (!seedRun && scenarioType === 'BDD') {
             const stepsText = bddStepsInput.value.trim();
-            const base = JSON.parse(scenarioConfig);
-            const hasSeed = base.seed !== null && base.seed !== undefined;
-            if (!stepsText && !hasSeed) {
+            if (!stepsText) {
                 return window.wev.showMessage(msg, 'Добавьте хотя бы один шаг', 'error');
             }
-            if (stepsText) {
-                base.stepsText = stepsText;
-                scenarioConfig = JSON.stringify(base);
-            } else {
-                // Повтор по seed: бэкенд берёт шаги и параметры из исходной задачи, только если конфиг содержит seed и не больше двух полей
-                scenarioConfig = JSON.stringify({ seed: base.seed });
-            }
+            const base = JSON.parse(scenarioConfig);
+            base.stepsText = stepsText;
+            scenarioConfig = JSON.stringify(base);
         }
 
-        // Если MONKEY-AI: дописать aiOptions
-        if (scenarioType === 'MONKEY_AI') {
+        // Если MONKEY-AI: дописать aiOptions (не в seed-режиме: они берутся из исходной задачи)
+        if (!seedRun && scenarioType === 'MONKEY_AI') {
             try {
                 const base = JSON.parse(scenarioConfig);
                 const _thr = parseFloat(ragThresholdInput.value);
@@ -186,7 +186,7 @@
 
         // 4. Отправка
         const payload = {
-            url: url,
+            url: seedRun ? '' : url,
             scenarioType: scenarioType,
             scenarioConfig: scenarioConfig
         };
@@ -202,7 +202,7 @@
         try {
             const res = await window.wev.api.createRun(payload);
             // res = { jobId: "...", status: "PENDING" }
-            if (scenarioType === 'MONKEY_AI') {
+            if (scenarioType === 'MONKEY_AI' && !seedRun) {
                 try {
                     await window.wev.api.setUserAiSelection({
                         embeddingModelId: embSelect.value || null,
@@ -228,7 +228,6 @@
 
     // ============ MONKEY-AI ============
     const monkeyAiBlock = document.getElementById('monkey-ai-block');
-    const seedLockMsg = document.getElementById('seed-lock-msg');
     const modelsStatusMsg = document.getElementById('models-status-msg');
     const embSelect = document.getElementById('ai-embedding-select');
     const llmSelect = document.getElementById('ai-llm-select');
@@ -284,23 +283,15 @@
         }
     }
 
-    function isSeedPresent() {
-        try {
-            const cfg = JSON.parse(scenarioConfigTextarea.value.replace(/,\s*}/g, '}'));
-            return cfg.seed !== null && cfg.seed !== undefined;
-        } catch { return false; }
-    }
-
     function refreshAiDisabled() {
         const isAi = scenarioTypeSelect.value === 'MONKEY_AI';
         if (!isAi) return;
 
-        const seedPresent = isSeedPresent();
+        const seedPresent = checkSeedConfig(scenarioConfigTextarea.value).seedRun;
         const noModels = aiModelsCache.length === 0;
         const commentEmpty = !commentInput.value.trim();
 
         // Seed = всё disabled
-        seedLockMsg.style.display = seedPresent ? 'block' : 'none';
         [embSelect, llmSelect, vlmSelect].forEach(el => {
             el.disabled = seedPresent || noModels;
         });
@@ -326,6 +317,63 @@
         vlmIntervalGroup.style.display = vlmDuringCb.checked ? 'block' : 'none';
         vlmIntervalInput.disabled = !vlmDuringCb.checked;
     }
+
+    // ============ SEED ============
+    const seedModeMsg = document.getElementById('seed-mode-msg');
+    const urlInput = document.getElementById('url');
+
+    // Возвращает { seedRun, text, error }. text — исходный текст конфига (без JSON.parse).
+    function checkSeedConfig(raw) {
+        const text = (raw || '').trim();
+        if (!text) return { seedRun: false, text: '{}', error: null };
+        const cleaned = text.replace(/,\s*}/g, '}');
+        let parsed;
+        try {
+            parsed = JSON.parse(cleaned);
+        } catch {
+            // Синтаксис проверит обычная ветка отправки
+            return { seedRun: false, text: cleaned, error: null };
+        }
+        if (!parsed || typeof parsed !== 'object' || parsed.seed === undefined || parsed.seed === null) {
+            return { seedRun: false, text: cleaned, error: null };
+        }
+        const keys = Object.keys(parsed);
+        if (keys.length !== 1) {
+            return { seedRun: true, text: cleaned, error: 'При запуске по seed допускается только поле seed' };
+        }
+        // Число ищется в исходном тексте: JSON.parse округлит большие значения
+        const m = cleaned.match(/"seed"\s*:\s*("[^"]*"|-?[\d.eE+]+)/);
+        const literal = m ? m[1] : String(parsed.seed);
+        if (!/^-?\d+$/.test(literal)) {
+            return { seedRun: true, text: cleaned, error: 'Некорректное значение seed' };
+        }
+        const big = BigInt(literal);
+        const min = -(2n ** 63n), max = 2n ** 63n - 1n;
+        if (big < min || big > max) {
+            return { seedRun: true, text: cleaned, error: 'Некорректное значение seed' };
+        }
+        return { seedRun: true, text: `{"seed":${big.toString()}}`, error: null };
+    }
+
+    // В seed-режиме поля, которые придут из исходной задачи, заблокированы
+    function applySeedMode(seedRun) {
+        seedModeMsg.style.display = seedRun ? 'block' : 'none';
+        urlInput.disabled = seedRun;
+        document.getElementById('error-screenshots').disabled = seedRun;
+        bddStepsInput.disabled = seedRun;
+        bddFileInput.disabled = seedRun;
+        bddUploadBtn.disabled = seedRun;
+        bddValidateBtn.disabled = seedRun;
+        monkeyAiBlock.style.opacity = seedRun ? '0.5' : '';
+        monkeyAiBlock.style.pointerEvents = seedRun ? 'none' : '';
+    }
+
+    function refreshSeedMode() {
+        applySeedMode(checkSeedConfig(scenarioConfigTextarea.value).seedRun);
+    }
+
+    scenarioConfigTextarea.addEventListener('input', refreshSeedMode);
+    scenarioConfigTextarea.addEventListener('blur', refreshSeedMode);
 
     // Триггеры
     [embSelect, llmSelect, vlmSelect].forEach(el => el.addEventListener('change', refreshAiDisabled));

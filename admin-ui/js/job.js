@@ -175,7 +175,7 @@
             const csBadge = document.getElementById('ai-config-source');
             csBadge.textContent = summary.configSource;
             csBadge.className = 'badge';
-            if (summary.configSource === 'SEED_REPLAY') {
+            if (summary.configSource === 'SEED_RUN') {
                 csBadge.classList.add('badge-pending');
             } else if (summary.configSource === 'DEFAULT_SAFE') {
                 csBadge.classList.add('badge-pending');

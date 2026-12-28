@@ -35,6 +35,11 @@ public class MonkeyScenarioEngine implements ScenarioEngine {
         return executeWithHook(context, null);
     }
 
+    @Override
+    public boolean supportsSeed() {
+        return true;
+    }
+
     public ScenarioResult executeWithHook(ScenarioContext context, DuringRunHook hook) {
         PlaywrightActions playwright = new PlaywrightActions();
         String cfgJson = context.getEffectiveConfig() != null

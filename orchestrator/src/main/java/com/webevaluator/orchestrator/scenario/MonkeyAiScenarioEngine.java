@@ -56,6 +56,11 @@ public class MonkeyAiScenarioEngine implements ScenarioEngine {
     private final CredentialApplier credentialApplier;
 
     @Override
+    public boolean supportsSeed() {
+        return true;
+    }
+
+    @Override
     public ScenarioResult execute(ScenarioContext context) {
         String configSource;
         String effectiveConfig = context.getScenarioConfig();
@@ -72,15 +77,7 @@ public class MonkeyAiScenarioEngine implements ScenarioEngine {
         }
 
         JsonNode aiOpts = cfg.path("aiOptions");
-        Long seed = cfg.has("seed") && !cfg.get("seed").isNull() ? cfg.get("seed").asLong() : null;
-
-        // 2. Seed → SEED_REPLAY (никаких AI/RAG)
-        if (seed != null) {
-            log.info("MONKEY_AI: seed present ({}), Pre-run skipped (SEED_REPLAY)", seed);
-            context.setEffectiveConfig(null);  // использует оригинальный config
-            ScenarioResult base = baseEngine.execute(context);
-            return withMeta(base, null, "SEED_REPLAY", List.of(), null);
-        }
+        boolean seedRun = cfg.has("seed") && !cfg.get("seed").isNull();
 
         String username = context.getUsername();
         String comment = loadComment(context.getJobId());
@@ -155,16 +152,18 @@ public class MonkeyAiScenarioEngine implements ScenarioEngine {
 
         if (ec != null) {
             effectiveConfig = mergeEffectiveConfig(cfg, ec, smartPre, fuzzInputs);
-            configSource = ragFound ? "AI_WITH_RAG" : "AI_ZERO_SHOT";
+            configSource = seedRun ? "SEED_RUN" : (ragFound ? "AI_WITH_RAG" : "AI_ZERO_SHOT");
             for (var m : ragMatches) ragReferenceJobIds.add(m.jobId().toString());
-        } else if (ragFound) {
+        } else if (ragFound && !seedRun) {
             // LLM не сработал, но RAG нашёл — берём конфиг best-match
             effectiveConfig = loadBestMatchConfig(ragMatches.get(0).jobId());
             configSource = "RAG_DIRECT_MATCH";
             ragReferenceJobIds.add(ragMatches.get(0).jobId().toString());
         } else {
-            configSource = "DEFAULT_SAFE";
+            // В seed-запуске конфиг не подменяется чужим: параметры исходной задачи сохраняются вместе с seed
+            configSource = seedRun ? "SEED_RUN" : "DEFAULT_SAFE";
             effectiveConfig = context.getScenarioConfig();
+            if (seedRun) for (var m : ragMatches) ragReferenceJobIds.add(m.jobId().toString());
         }
 
         // 7. During-run

@@ -33,34 +33,41 @@ public class JobService {
     private final ObjectMapper objectMapper;
     private final RagIndexService ragIndexService;
     private final ArtifactStorageService artifactStorageService;
+    private final SeedRunResolver seedRunResolver;
+
+    public boolean isSeedRun(String scenarioConfig) {
+        if (scenarioConfig == null || scenarioConfig.isBlank()) return false;
+        try {
+            JsonNode node = objectMapper.readTree(scenarioConfig);
+            return node.isObject() && node.has("seed") && !node.get("seed").isNull();
+        } catch (Exception e) {
+            return false;
+        }
+    }
 
     @Transactional
     public Job createJob(String url, ScenarioType scenarioType, String scenarioConfig,
                          Credential credential, User user, String comment) {
         String finalConfig = scenarioConfig != null ? scenarioConfig : "{}";
+        String targetUrl = url;
         Long seed = null;
 
+        JsonNode parsed = null;
         try {
-            JsonNode rootNode = objectMapper.readTree(finalConfig);
-            if (rootNode.has("seed") && !rootNode.get("seed").isNull()) {
-                seed = rootNode.get("seed").asLong();
-
-                // Если в конфиге ТОЛЬКО seed (или мало полей)
-                if (rootNode.size() <= 2) {
-                    Optional<Job> originalJobOpt = jobRepository.findFirstBySeedOrderByCreatedAtDesc(seed);
-                    if (originalJobOpt.isPresent()) {
-                        // Берем конфиг из старой задачи
-                        finalConfig = originalJobOpt.get().getRequestParams();
-                        log.info("Seed magic: restored config from job {}", originalJobOpt.get().getId());
-                    } else {
-                        // Если задачи с таким seed нет - падаем с ошибкой 400
-                        throw new IllegalArgumentException("Задача с таким seed не найдена. Невозможно восстановить параметры.");
-                    }
-                }
-            }
-        } catch (IllegalArgumentException e) {
-            throw e;
+            parsed = objectMapper.readTree(finalConfig);
         } catch (Exception e) {
+            parsed = null;
+        }
+
+        if (parsed != null && parsed.isObject() && parsed.has("seed") && !parsed.get("seed").isNull()) {
+            Long requestedSeed = seedRunResolver.parseSeed(parsed);
+            Job source = seedRunResolver.resolveSource(requestedSeed, scenarioType, user);
+            seedRunResolver.validateSource(source, user, scenarioType);
+            finalConfig = seedRunResolver.buildConfig(source, requestedSeed);
+            targetUrl = source.getTargetUrl();
+            seed = requestedSeed;
+            log.info("Seed run: restored params from job {}", source.getId());
+        } else if (parsed == null) {
             // Config не JSON. Для BDD допускаем plain text — оборачиваем в {"stepsText": "..."}.
             if (scenarioType == ScenarioType.BDD) {
                 try {
@@ -78,7 +85,7 @@ public class JobService {
         }
 
         Job job = Job.builder()
-                .targetUrl(url)
+                .targetUrl(targetUrl)
                 .scenarioType(scenarioType)
                 .status(JobStatus.PENDING)
                 .requestParams(finalConfig)
