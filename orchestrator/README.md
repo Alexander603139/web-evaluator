@@ -72,7 +72,6 @@ dependencies {
     api project(':scenario-monkey')
     api project(':scenario-bdd')
     api project(':scenario-exploratory')
-    api project(':scenario-ai')
     
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     implementation 'org.springframework.boot:spring-boot-starter'

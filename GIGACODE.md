@@ -9,7 +9,7 @@
 | **Ядро** | `app` (точка входа), `core` (доменные модели и интерфейсы), `api` (REST-контроллеры и DTO), `security` |
 | **Аутентификация** | `auth` — JWT + API-ключи |
 | **Оркестрация** | `orchestrator` — жизненный цикл задач, планировщик, воркеры; `reporting` — хранение отчётов о сценариях |
-| **Сценарии** | `scenario-monkey` (хаотичное тестирование), `scenario-bdd` (BDD), `scenario-exploratory` (BFS), `scenario-ai` (AI-driven) |
+| **Сценарии** | `scenario-monkey` (хаотичное тестирование), `scenario-bdd` (BDD), `scenario-exploratory` (BFS) |
 | **Инфраструктура** | `ui-actions` (обёртка Playwright), `crawler` (обход страниц), `ai-gateway` (интеграция с AI-провайдерами), `oracle` (валидация результатов) |
 
 **Расположение кода:** `java` — `com.webevaluator.{module}` &nbsp;|&nbsp; `resources` — конфигурация и миграции Flyway &nbsp;|&nbsp; `test` — повторяет структуру `main`.

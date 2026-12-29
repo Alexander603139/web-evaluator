@@ -12,7 +12,6 @@ dependencies {
     implementation project(':scenario-bdd')
     implementation project(':scenario-exploratory')
     implementation project(':scenario-monkey')
-    implementation project(':scenario-ai')
     implementation project(':crawler')
     implementation project(':ui-actions')
     implementation project(':ai-gateway')

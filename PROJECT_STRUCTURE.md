@@ -137,10 +137,6 @@ web_evaluator/
 │       │   └── service/           # ArtifactStorageService, ReportService, S3JsonVectorStorage
 │       └── test/java/com/webevaluator/reporting/service/ReportServiceTest.java
 │
-├── scenario-ai/                   # Конфигурация AI-сценариев (движка пока нет)
-│   ├── build.gradle
-│   └── src/main/java/com/webevaluator/scenario/ai/AiScenarioConfig.java
-│
 ├── scenario-bdd/                  # BDD-сценарии без AI (движок BddScenarioEngine реализован)
 │   ├── README.md
 │   ├── build.gradle
@@ -223,7 +219,7 @@ web_evaluator/
 | **Ядро** | `app`, `core`, `api`, `security` | Точка входа и конфигурация Spring Boot, доменные сущности и интерфейсы, REST-контроллеры/DTO, URL-политики |
 | **Аутентификация** | `auth`, `credentials` | JWT, API-ключи, создание администратора; DTO эфемерных учётных данных |
 | **Оркестрация** | `orchestrator`, `reporting` | Жизненный цикл задач, планировщик, воркер, движок `MONKEY_AI`, RAG и переиндексация; отчёты, S3-артефакты и векторное хранилище |
-| **Сценарии** | `scenario-monkey`, `scenario-exploratory`, `scenario-ai`, `scenario-bdd` | Реализованы `MonkeyScenarioEngine` (`MONKEY`) и `BddScenarioEngine` (`BDD`, без AI); `scenario-exploratory` и `scenario-ai` содержат только конфигурацию/шаги |
+| **Сценарии** | `scenario-monkey`, `scenario-exploratory`, `scenario-bdd` | Реализованы `MonkeyScenarioEngine` (`MONKEY`) и `BddScenarioEngine` (`BDD`, без AI); `scenario-exploratory` содержит только конфигурацию/шаги |
 | **Инфраструктура** | `ui-actions`, `crawler`, `ai-gateway`, `oracle` | Playwright-обёртка, кредитные данные и dHash; заготовки `crawler`/`oracle`; интеграция с AI-провайдерами |
 | **Frontend** | `admin-ui/`, `landing/` | Статическая админ-панель (HTML/CSS/JS, раздаётся Nginx по `/admin/`); статическая лендинг-страница |
 

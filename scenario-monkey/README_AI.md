@@ -19,11 +19,10 @@
 
 ```text
 POST /api/v1/runs (scenarioType=MONKEY_AI)
-→ JobService.createJob (seed magic, comment)
+→ JobService.createJob (SeedRunResolver при seed, comment)
 → JobWorker (username → ScenarioContext)
 → MonkeyAiScenarioEngine.execute:
-SEED_REPLAY? → базовый движок, configSource=SEED_REPLAY
-Pre-run: pageSignature → RAG-поиск → LLM SmartConfig
+Pre-run: pageSignature → RAG-поиск → LLM SmartConfig (и при seed тоже)
 During-run: MonkeyScenarioEngine.executeWithHook + MonkeyAiDuringRunHook
 Post-run: PostRunService (VLM validate/goal, LLM summary)
 → JobWorker → ReportService.saveReport (с pageSignature и aiSummary)
@@ -40,7 +39,7 @@ Post-run: PostRunService (VLM validate/goal, LLM summary)
 | LLM | Текстовая модель для JSON-ответов (веса, blacklist, fuzzValues, reasoning, aiSummary). |
 | VLM | LLM с поддержкой изображений (скриншоты). |
 | EffectiveConfig | Итоговый runtime-конфиг после Pre-run (пользовательский + изменения от AI). |
-| ConfigSource | Кто отвечает за итоговый конфиг: AI_WITH_RAG / AI_ZERO_SHOT / RAG_DIRECT_MATCH / DEFAULT_SAFE / SEED_REPLAY. |
+| ConfigSource | Кто отвечает за итоговый конфиг: AI_WITH_RAG / AI_ZERO_SHOT / RAG_DIRECT_MATCH / DEFAULT_SAFE / SEED_RUN. |
 | FuzzValues | Пул значений для ввода в поля (граничные + «ядовитые»). |
 | Visual Audit | Периодическая VLM-проверка viewport-скриншота во время прогона. |
 | Loop Breaker | Выход из зацикливания: 5 неизменных шагов подряд → однократный «пинок» (Esc / close_modal / go_back / reload). |
@@ -64,21 +63,18 @@ Post-run: PostRunService (VLM validate/goal, LLM summary)
 
 ## 4. Алгоритм работы
 
-### 4.1 SEED_REPLAY
+### 4.1 Запуск по seed (SEED_RUN)
 
-Если в scenarioConfig передан seed != null:
+Если в конфиге передан seed (не null), параметры берутся из исходной задачи текущего пользователя (`SeedRunResolver`): URL, `request_params` с `aiOptions`, `errorScreenshots`. В `seed` подставляется запрошенное значение.
 
-- Pre-run (RAG/LLM) не выполняется;
-- configSource = SEED_REPLAY;
-- базовый MonkeyScenarioEngine использует исходный конфиг задачи без изменений.
-
-Это нужно для точного воспроизведения найденного бага.
-
-Важно: при seed != null в JSON-конфиге на UI все AI/RAG-опции блокируются. Плашка: «При запуске по Seed используется точная копия конфигурации исходного теста — AI и RAG отключаются».
+- Pre-run (PageSignature, RAG, LLM) выполняется заново, как при обычном запуске. Результат может отличаться от исходной задачи, если LLM вернёт другой конфиг или RAG найдёт другие задачи.
+- configSource = SEED_RUN и если LLM ответила, и если не ответила. Ветка RAG_DIRECT_MATCH при seed отключена: конфиг чужой задачи не подставляется, используется конфиг исходной задачи. Найденные RAG-задачи попадают в ragReferenceJobIds.
+- Модели из `aiOptions` исходной задачи проверяются (`MonkeyAiSeedRunPolicy`): если модели нет в реестре текущего пользователя (удалена или принадлежит другому пользователю), запуск отклоняется с `SEED_AI_MODEL_UNAVAILABLE`.
+- Блок AI на UI при seed заблокирован, подсказка: «Запуск по seed: URL, шаги, скриншоты и AI-настройки берутся из исходной задачи с этим seed. Выберите тот же сценарий и введите креденшелы, если нужны.»
 
 ### 4.2 Pre-run
 
-Выполняется, если seed == null. Шаги по порядку:
+Выполняется всегда (и при обычном запуске, и при запуске по seed). Шаги по порядку:
 
 1. PageSignature — отдельный браузер PlaywrightActions открывает URL, снимает collectPageSignature() (JS через page.evaluate). Браузер закрывается.
 2. RAG-поиск (если aiOptions.useRag и указан embeddingModelId):

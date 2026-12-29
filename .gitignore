@@ -13,7 +13,6 @@ orchestrator/build/
 scenario-bdd/build/
 scenario-exploratory/build/
 scenario-monkey/build/
-scenario-ai/build/
 crawler/build/
 ui-actions/build/
 ai-gateway/build/
