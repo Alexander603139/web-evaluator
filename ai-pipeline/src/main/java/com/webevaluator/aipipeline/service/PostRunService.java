@@ -1,11 +1,11 @@
-package com.webevaluator.orchestrator.service;
+package com.webevaluator.aipipeline.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.webevaluator.ai.gateway.model.AiModelConfig;
 import com.webevaluator.ai.gateway.service.ChatService;
+import com.webevaluator.aipipeline.port.StepDescriber;
 import com.webevaluator.core.scenario.ScenarioStep;
-import com.webevaluator.scenario.monkey.MonkeyScenarioStep;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -27,36 +27,36 @@ public class PostRunService {
 
     public record GoalCheckResult(boolean goalAchieved, String reason) {}
 
-    /** Пройтись по failed-шагам, спросить VLM причину, дописать её в errors. Меняет список на месте. */
-    public void validateFailedSteps(AiModelConfig vlmConfig, List<ScenarioStep> steps) {
+    /** Причина VLM для шага с индексом index в переданном списке. Применяет вызывающая сторона. */
+    public record StepFailureReason(int index, String reason) {}
+
+    /** Пройтись по failed-шагам, спросить VLM причину. Список шагов не меняется. */
+    public List<StepFailureReason> validateFailedSteps(AiModelConfig vlmConfig, List<ScenarioStep> steps,
+                                                       StepDescriber describer) {
+        List<StepFailureReason> out = new ArrayList<>();
         for (int i = 0; i < steps.size(); i++) {
             ScenarioStep step = steps.get(i);
             if (!"failed".equals(step.getStatus())) continue;
-            if (step instanceof MonkeyScenarioStep ms
-                    && "visual_audit".equals(ms.getAction())) continue;
+            if ("visual_audit".equals(describer.action(step))) continue;
             if (step.getScreenshotUrl() == null || step.getScreenshotUrl().isBlank()) continue;
 
             try {
                 byte[] png = download(step.getScreenshotUrl());
                 if (png == null) continue;
 
-                String prompt = buildValidationPrompt(step);
+                String prompt = buildValidationPrompt(step, describer);
                 String raw = chatService.chatVisionJson(vlmConfig, prompt, png);
                 JsonNode resp = objectMapper.readTree(stripFences(raw));
                 String reason = resp.path("reason").asText("");
                 if (reason.isBlank()) continue;
 
-                if (step instanceof MonkeyScenarioStep ms) {
-                    List<String> newErrors = new ArrayList<>(
-                            ms.getErrors() != null ? ms.getErrors() : List.of());
-                    newErrors.add("[VLM] " + reason);
-                    steps.set(i, ms.toBuilder().errors(newErrors).build());
-                    log.info("Post-run VLM validation step {}: {}", step.getStepNumber(), reason);
-                }
+                out.add(new StepFailureReason(i, reason));
+                log.info("Post-run VLM validation step {}: {}", step.getStepNumber(), reason);
             } catch (Exception e) {
                 log.warn("Post-run VLM validation failed at step {}: {}", step.getStepNumber(), e.getMessage());
             }
         }
+        return out;
     }
 
     /** Оценка достижения цели по финальному скриншоту. */
@@ -84,7 +84,7 @@ public class PostRunService {
 
     /** Сжать шаги в человекочитаемый отчёт (2-3 предложения на русском). */
     public String compressToSummary(AiModelConfig llmConfig, List<ScenarioStep> steps,
-                                    String comment, String configSource) {
+                                    String comment, String configSource, StepDescriber describer) {
         StringBuilder sb = new StringBuilder();
         sb.append("User's comment/goal: ").append(comment == null ? "—" : comment).append("\n");
         sb.append("Config source: ").append(configSource == null ? "—" : configSource).append("\n\n");
@@ -92,14 +92,14 @@ public class PostRunService {
 
         List<ScenarioStep> failed = steps.stream().filter(s -> "failed".equals(s.getStatus())).toList();
         for (ScenarioStep s : failed) {
-            sb.append(formatStep(s)).append("\n");
+            sb.append(formatStep(s, describer)).append("\n");
         }
         int total = steps.size();
         int from = Math.max(0, total - 10);
         for (int i = from; i < total; i++) {
             ScenarioStep s = steps.get(i);
             if ("failed".equals(s.getStatus())) continue;
-            sb.append(formatStep(s)).append("\n");
+            sb.append(formatStep(s, describer)).append("\n");
         }
 
         String prompt = """
@@ -125,16 +125,14 @@ public class PostRunService {
         }
     }
 
-    private String formatStep(ScenarioStep s) {
+    private String formatStep(ScenarioStep s, StepDescriber describer) {
         StringBuilder sb = new StringBuilder();
         sb.append(" - [").append(s.getStepNumber()).append("] ");
 
-        String action = "?";
-        String target = "—";
-        if (s instanceof MonkeyScenarioStep ms) {
-            action = ms.getAction() != null ? ms.getAction() : "?";
-            target = ms.getTarget() != null ? ms.getTarget() : "—";
-        }
+        String action = describer.action(s);
+        String target = describer.target(s);
+        if (action == null) action = "?";
+        if (target == null) target = "—";
 
         sb.append("action=").append(action);
         sb.append(", target=").append(target);
@@ -145,13 +143,11 @@ public class PostRunService {
         return sb.toString();
     }
 
-    private String buildValidationPrompt(ScenarioStep step) {
-        String action = "?";
-        String target = "—";
-        if (step instanceof MonkeyScenarioStep ms) {
-            action = ms.getAction() != null ? ms.getAction() : "?";
-            target = ms.getTarget() != null ? ms.getTarget() : "—";
-        }
+    private String buildValidationPrompt(ScenarioStep step, StepDescriber describer) {
+        String action = describer.action(step);
+        String target = describer.target(step);
+        if (action == null) action = "?";
+        if (target == null) target = "—";
         return """
                 You are a UI testing expert. Below is a screenshot of a web page taken at the moment a test step FAILED.
                 Step action: %s

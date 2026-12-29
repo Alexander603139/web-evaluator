@@ -1,41 +1,33 @@
-package com.webevaluator.orchestrator.scenario;
+package com.webevaluator.aipipeline.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.webevaluator.ai.gateway.model.AiModelConfig;
 import com.webevaluator.ai.gateway.model.EffectiveConfig;
 import com.webevaluator.ai.gateway.service.AiModelService;
-import com.webevaluator.ai.gateway.service.ChatService;
 import com.webevaluator.ai.gateway.service.SmartConfigService;
-import com.webevaluator.core.domain.Job;
+import com.webevaluator.aipipeline.port.AiScenarioBackend;
+import com.webevaluator.aipipeline.port.JobDataPort;
+import com.webevaluator.aipipeline.port.RagSearchPort;
+import com.webevaluator.aipipeline.port.StepDescriber;
 import com.webevaluator.core.scenario.ScenarioContext;
-import com.webevaluator.core.scenario.ScenarioEngine;
-import com.webevaluator.orchestrator.service.PostRunService;
 import com.webevaluator.core.scenario.ScenarioResult;
 import com.webevaluator.core.scenario.ScenarioStep;
-import com.webevaluator.orchestrator.repository.JobRepository;
-import com.webevaluator.orchestrator.service.RagIndexService;
-import com.webevaluator.scenario.monkey.DuringRunHook;
-import com.webevaluator.scenario.monkey.MonkeyScenarioEngine;
 import com.webevaluator.credentials.CredentialType;
 import com.webevaluator.uiactions.CredentialApplier;
 import com.webevaluator.uiactions.PlaywrightActions;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 
 @Slf4j
-@Component("monkey_aiScenarioEngine")
+@Service
 @RequiredArgsConstructor
-public class MonkeyAiScenarioEngine implements ScenarioEngine {
+public class AiScenarioPipeline {
 
     private static final List<String> DANGEROUS_KEYWORDS = List.of(
             "logout", "log out", "sign out", "signout", "выйти", "выход",
@@ -45,23 +37,15 @@ public class MonkeyAiScenarioEngine implements ScenarioEngine {
             "deactivate", "disable", "archive", "архив"
     );
 
-    private final MonkeyScenarioEngine baseEngine;
     private final AiModelService aiModelService;
     private final SmartConfigService smartConfigService;
-    private final RagIndexService ragIndexService;
-    private final JobRepository jobRepository;
-    private final ObjectMapper objectMapper;
-    private final ChatService chatService;
+    private final RagSearchPort ragSearchPort;
+    private final JobDataPort jobDataPort;
     private final PostRunService postRunService;
     private final CredentialApplier credentialApplier;
+    private final ObjectMapper objectMapper;
 
-    @Override
-    public boolean supportsSeed() {
-        return true;
-    }
-
-    @Override
-    public ScenarioResult execute(ScenarioContext context) {
+    public ScenarioResult execute(ScenarioContext context, AiScenarioBackend backend) {
         String configSource;
         String effectiveConfig = context.getScenarioConfig();
         List<String> ragReferenceJobIds = new ArrayList<>();
@@ -72,7 +56,7 @@ public class MonkeyAiScenarioEngine implements ScenarioEngine {
         try {
             cfg = objectMapper.readTree(context.getScenarioConfig() == null ? "{}" : context.getScenarioConfig());
         } catch (Exception e) {
-            log.warn("Bad scenarioConfig for MONKEY_AI: {}", e.getMessage());
+            log.warn("AI pipeline: bad scenarioConfig: {}", e.getMessage());
             cfg = objectMapper.createObjectNode();
         }
 
@@ -80,7 +64,7 @@ public class MonkeyAiScenarioEngine implements ScenarioEngine {
         boolean seedRun = cfg.has("seed") && !cfg.get("seed").isNull();
 
         String username = context.getUsername();
-        String comment = loadComment(context.getJobId());
+        String comment = jobDataPort.findComment(context.getJobId()).orElse(null);
         boolean useRag = aiOpts.path("useRag").asBoolean(false);
         double threshold = aiOpts.path("ragSimilarityThreshold").asDouble(0.8);
         boolean smartPre = aiOpts.path("smartConfigPreRun").asBoolean(false);
@@ -92,7 +76,7 @@ public class MonkeyAiScenarioEngine implements ScenarioEngine {
         boolean vlmGoalCheck = aiOpts.path("vlmGoalCheck").asBoolean(false);
         boolean reproducibleReportPostRun = aiOpts.path("reproducibleReportPostRun").asBoolean(false);
 
-        // 3. Отдельный браузер → pageSignature
+        // 2. Отдельный браузер → pageSignature
         try (PlaywrightActions pre = new PlaywrightActions()) {
             pre.setTimeouts(3000, 30000);
             credentialApplier.applyHeaders(pre, context.getCredential());
@@ -102,38 +86,32 @@ public class MonkeyAiScenarioEngine implements ScenarioEngine {
                 credentialApplier.applyForm(pre, context.getCredential());
             }
             pageSignature = pre.collectPageSignature();
-            log.info("MONKEY_AI: pageSignature collected ({} chars)", pageSignature != null ? pageSignature.length() : 0);
+            log.info("AI pipeline: pageSignature collected ({} chars)", pageSignature != null ? pageSignature.length() : 0);
         } catch (Exception e) {
-            log.warn("MONKEY_AI: failed to collect pageSignature: {}", e.getMessage());
+            log.warn("AI pipeline: failed to collect pageSignature: {}", e.getMessage());
         }
 
-        // 4. RAG-поиск
-        List<RagIndexService.RagMatch> ragMatches = List.of();
-        AiModelConfig embeddingCfg = null;
+        // 3. RAG-поиск
+        List<RagSearchPort.RagMatch> ragMatches = List.of();
         if (useRag && embeddingModelId != null && username != null) {
             try {
-                embeddingCfg = aiModelService.getDecryptedConfig(username, UUID.fromString(embeddingModelId));
-
-                // Получаем id пользователя из задачи
-                UUID userId = jobRepository.findById(context.getJobId())
-                        .map(j -> j.getUser() != null ? j.getUser().getId() : null)
-                        .orElse(null);
-
+                AiModelConfig embeddingCfg = aiModelService.getDecryptedConfig(username, UUID.fromString(embeddingModelId));
+                UUID userId = jobDataPort.findUserId(context.getJobId()).orElse(null);
                 if (userId == null) {
-                    log.warn("MONKEY_AI: userId not found in job, RAG search skipped");
+                    log.warn("AI pipeline: userId not found in job, RAG search skipped");
                 } else {
                     String queryText = buildQueryText(pageSignature, comment);
-                    ragMatches = ragIndexService.findSimilarJobs(
+                    ragMatches = ragSearchPort.findSimilarJobs(
                             embeddingCfg, userId, embeddingCfg.slug(), queryText, threshold, 3);
-                    log.info("MONKEY_AI: RAG found {} matches (threshold={}, userId={})",
+                    log.info("AI pipeline: RAG found {} matches (threshold={}, userId={})",
                             ragMatches.size(), threshold, userId);
                 }
             } catch (Exception e) {
-                log.warn("MONKEY_AI: RAG search failed: {}", e.getMessage());
+                log.warn("AI pipeline: RAG search failed: {}", e.getMessage());
             }
         }
 
-        // 5. LLM Pre-run (веса/blacklist/fuzzValues)
+        // 4. LLM Pre-run (веса/blacklist/fuzzValues)
         EffectiveConfig ec = null;
         if ((smartPre || fuzzInputs) && llmModelId != null && username != null) {
             try {
@@ -143,15 +121,15 @@ public class MonkeyAiScenarioEngine implements ScenarioEngine {
                 ec = smartConfigService.plan(llmCfg, pageSignature, comment, ragExamples, dangerousTexts,
                         context.getScenarioConfig(), smartPre, fuzzInputs);
             } catch (Exception e) {
-                log.warn("MONKEY_AI: LLM Pre-run failed: {}", e.getMessage());
+                log.warn("AI pipeline: LLM Pre-run failed: {}", e.getMessage());
             }
         }
 
-        // 6. Собираем effectiveConfig + configSource
+        // 5. Собираем effectiveConfig + configSource
         boolean ragFound = !ragMatches.isEmpty();
 
         if (ec != null) {
-            effectiveConfig = mergeEffectiveConfig(cfg, ec, smartPre, fuzzInputs);
+            effectiveConfig = backend.mergeConfig(cfg, ec, smartPre, fuzzInputs);
             configSource = seedRun ? "SEED_RUN" : (ragFound ? "AI_WITH_RAG" : "AI_ZERO_SHOT");
             for (var m : ragMatches) ragReferenceJobIds.add(m.jobId().toString());
         } else if (ragFound && !seedRun) {
@@ -166,23 +144,18 @@ public class MonkeyAiScenarioEngine implements ScenarioEngine {
             if (seedRun) for (var m : ragMatches) ragReferenceJobIds.add(m.jobId().toString());
         }
 
-        // 7. During-run
+        // 6. During-run
         context.setEffectiveConfig(effectiveConfig);
+        AiModelConfig duringRunVlm = resolveDuringRunVlm(aiOpts, username);
+        AiScenarioBackend.BaseRun baseRun = backend.runBase(context, aiOpts, duringRunVlm, username != null);
+        ScenarioResult base = baseRun.result();
 
-        DuringRunHook hook = buildDuringRunHook(aiOpts, context);
-        ScenarioResult base = (hook != null)
-                ? baseEngine.executeWithHook(context, hook)
-                : baseEngine.execute(context);
-
-        // 8. Post-run
+        // 7. Post-run
+        StepDescriber describer = backend.stepDescriber();
         List<ScenarioStep> finalSteps = base.getSteps();
         boolean finalGoal = base.isGoalAchieved();
         String aiSummary = null;
-        byte[] finalShotBytes = null;
-
-        if (hook instanceof MonkeyAiDuringRunHook aiHook) {
-            finalShotBytes = aiHook.getFinalScreenshotBytes();
-        }
+        byte[] finalShotBytes = baseRun.finalScreenshot();
 
         AiModelConfig vlmCfgPost = null;
         if (vlmFailureValidation || vlmGoalCheck) {
@@ -190,7 +163,7 @@ public class MonkeyAiScenarioEngine implements ScenarioEngine {
                 try {
                     vlmCfgPost = aiModelService.getDecryptedConfig(username, UUID.fromString(vlmModelId));
                 } catch (Exception e) {
-                    log.warn("MONKEY_AI: failed to get VLM config for post-run: {}", e.getMessage());
+                    log.warn("AI pipeline: failed to get VLM config for post-run: {}", e.getMessage());
                 }
             }
         }
@@ -199,16 +172,17 @@ public class MonkeyAiScenarioEngine implements ScenarioEngine {
             try {
                 llmCfgPost = aiModelService.getDecryptedConfig(username, UUID.fromString(llmModelId));
             } catch (Exception e) {
-                log.warn("MONKEY_AI: failed to get LLM config for post-run: {}", e.getMessage());
+                log.warn("AI pipeline: failed to get LLM config for post-run: {}", e.getMessage());
             }
         }
 
         if (vlmCfgPost != null) {
             if (vlmFailureValidation) {
                 try {
-                    postRunService.validateFailedSteps(vlmCfgPost, finalSteps);
+                    var reasons = postRunService.validateFailedSteps(vlmCfgPost, finalSteps, describer);
+                    finalSteps = backend.applyFailureReasons(finalSteps, reasons);
                 } catch (Exception e) {
-                    log.warn("MONKEY_AI: post-run VLM validation failed: {}", e.getMessage());
+                    log.warn("AI pipeline: post-run VLM validation failed: {}", e.getMessage());
                 }
             }
             if (vlmGoalCheck && comment != null && !comment.isBlank() && finalShotBytes != null) {
@@ -216,84 +190,49 @@ public class MonkeyAiScenarioEngine implements ScenarioEngine {
                     var gr = postRunService.checkGoal(vlmCfgPost, finalShotBytes, comment);
                     if (gr != null) {
                         finalGoal = gr.goalAchieved();
-                        log.info("MONKEY_AI: VLM goal-check → goalAchieved={}, reason={}",
+                        log.info("AI pipeline: VLM goal-check → goalAchieved={}, reason={}",
                                 gr.goalAchieved(), gr.reason());
                     }
                 } catch (Exception e) {
-                    log.warn("MONKEY_AI: post-run goal-check failed: {}", e.getMessage());
+                    log.warn("AI pipeline: post-run goal-check failed: {}", e.getMessage());
                 }
             }
         }
 
         if (llmCfgPost != null && reproducibleReportPostRun) {
             try {
-                aiSummary = postRunService.compressToSummary(llmCfgPost, finalSteps, comment, configSource);
+                aiSummary = postRunService.compressToSummary(llmCfgPost, finalSteps, comment, configSource, describer);
             } catch (Exception e) {
-                log.warn("MONKEY_AI: post-run LLM summary failed: {}", e.getMessage());
+                log.warn("AI pipeline: post-run LLM summary failed: {}", e.getMessage());
             }
         }
 
-        return withPostRun(base, finalSteps, finalGoal, aiSummary, pageSignature, configSource,
-                ragReferenceJobIds, effectiveConfig);
-    }
-
-    private ScenarioResult withPostRun(ScenarioResult base, List<ScenarioStep> steps, boolean goalAchieved,
-                                       String aiSummary, String pageSignature, String configSource,
-                                       List<String> ragIds, String effectiveConfig) {
         return ScenarioResult.builder()
-                .totalSteps(steps != null ? steps.size() : base.getTotalSteps())
+                .totalSteps(finalSteps != null ? finalSteps.size() : base.getTotalSteps())
                 .errorCount(base.getErrorCount())
-                .goalAchieved(goalAchieved)
+                .goalAchieved(finalGoal)
                 .seed(base.getSeed())
-                .steps(steps != null ? steps : base.getSteps())
+                .steps(finalSteps != null ? finalSteps : base.getSteps())
                 .pageSignature(pageSignature)
                 .configSource(configSource)
-                .ragReferenceJobIds(ragIds)
+                .ragReferenceJobIds(ragReferenceJobIds)
                 .effectiveConfig(effectiveConfig)
                 .aiSummary(aiSummary)
                 .build();
     }
 
-    private DuringRunHook buildDuringRunHook(JsonNode aiOpts, ScenarioContext context) {
-        String username = context.getUsername();
+    private AiModelConfig resolveDuringRunVlm(JsonNode aiOpts, String username) {
         if (username == null) return null;
-
-        boolean vlmDuringRun = aiOpts.path("vlmDuringRunAudit").asBoolean(false);
-        int auditInterval = aiOpts.path("vlmAuditStepInterval").asInt(15);
-        int maxAudits = aiOpts.path("vlmMaxAudits").asInt(6);
         String vlmModelId = aiOpts.path("vlmModelId").asText(null);
-
-        AiModelConfig vlmConfig = null;
-        if (vlmDuringRun && vlmModelId != null && !vlmModelId.isBlank()) {
-            try {
-                vlmConfig = aiModelService.getDecryptedConfig(username, UUID.fromString(vlmModelId));
-            } catch (Exception e) {
-                log.warn("MONKEY_AI: failed to resolve VLM config: {}", e.getMessage());
-            }
+        if (!aiOpts.path("vlmDuringRunAudit").asBoolean(false) || vlmModelId == null || vlmModelId.isBlank()) {
+            return null;
         }
-        return new MonkeyAiDuringRunHook(vlmConfig, auditInterval, maxAudits,
-                chatService, context.getArtifactUploader(), context.getJobId(), objectMapper);
-    }
-
-    private ScenarioResult withMeta(ScenarioResult base, String pageSignature, String configSource,
-                                    List<String> ragIds, String effectiveConfig) {
-        return ScenarioResult.builder()
-                .totalSteps(base.getTotalSteps())
-                .errorCount(base.getErrorCount())
-                .goalAchieved(base.isGoalAchieved())
-                .seed(base.getSeed())
-                .steps(base.getSteps())
-                .pageSignature(pageSignature)
-                .configSource(configSource)
-                .ragReferenceJobIds(ragIds)
-                .effectiveConfig(effectiveConfig)
-                .build();
-    }
-
-    private String loadComment(UUID jobId) {
         try {
-            return jobRepository.findById(jobId).map(Job::getComment).orElse(null);
-        } catch (Exception e) { return null; }
+            return aiModelService.getDecryptedConfig(username, UUID.fromString(vlmModelId));
+        } catch (Exception e) {
+            log.warn("AI pipeline: failed to resolve VLM config: {}", e.getMessage());
+            return null;
+        }
     }
 
     private String buildQueryText(String pageSignature, String comment) {
@@ -321,55 +260,18 @@ public class MonkeyAiScenarioEngine implements ScenarioEngine {
         return out;
     }
 
-    private List<String> loadRagExamples(List<RagIndexService.RagMatch> matches) {
+    private List<String> loadRagExamples(List<RagSearchPort.RagMatch> matches) {
         List<String> out = new ArrayList<>();
         for (var m : matches) {
             try {
-                jobRepository.findById(m.jobId()).ifPresent(j -> {
-                    if (j.getRequestParams() != null) out.add(j.getRequestParams());
-                });
+                jobDataPort.findRequestParams(m.jobId()).ifPresent(out::add);
             } catch (Exception ignored) {}
         }
         return out;
     }
 
     private String loadBestMatchConfig(UUID jobId) {
-        return jobRepository.findById(jobId)
-                .map(Job::getRequestParams)
+        return jobDataPort.findRequestParams(jobId)
                 .orElseThrow(() -> new IllegalStateException("Best match job not found: " + jobId));
-    }
-
-    private String mergeEffectiveConfig(JsonNode origCfg, EffectiveConfig ec, boolean smartPre, boolean fuzzInputs) {
-        try {
-            ObjectNode root = origCfg.deepCopy();
-            if (smartPre && ec.weights() != null) {
-                if (ec.weights().clickWeight() != null) root.put("clickWeight", ec.weights().clickWeight());
-                if (ec.weights().typeWeight() != null) root.put("typeWeight", ec.weights().typeWeight());
-                if (ec.weights().scrollWeight() != null) root.put("scrollWeight", ec.weights().scrollWeight());
-                if (ec.weights().keyboardWeight() != null) root.put("keyboardWeight", ec.weights().keyboardWeight());
-                if (ec.weights().doubleClickWeight() != null) root.put("doubleClickWeight", ec.weights().doubleClickWeight());
-                if (ec.weights().navigationWeight() != null) root.put("navigationWeight", ec.weights().navigationWeight());
-            }
-            if (smartPre && ec.blacklistSelectors() != null && !ec.blacklistSelectors().isEmpty()) {
-                Set<String> merged = new HashSet<>();
-                if (root.has("blacklistSelectors") && root.get("blacklistSelectors").isArray()) {
-                    root.get("blacklistSelectors").forEach(n -> merged.add(n.asText()));
-                }
-                merged.addAll(ec.blacklistSelectors());
-                ArrayNode arr = objectMapper.createArrayNode();
-                merged.forEach(arr::add);
-                root.set("blacklistSelectors", arr);
-            }
-            if (fuzzInputs && ec.fuzzValues() != null && !ec.fuzzValues().isEmpty()) {
-                root.set("fuzzValues", objectMapper.valueToTree(ec.fuzzValues()));
-            }
-            if (ec.reasoning() != null) {
-                root.put("reasoning", ec.reasoning());
-            }
-            return objectMapper.writeValueAsString(root);
-        } catch (Exception e) {
-            log.warn("Failed to merge effectiveConfig: {}", e.getMessage());
-            return origCfg.toString();
-        }
     }
 }

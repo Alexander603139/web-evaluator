@@ -1,4 +1,4 @@
-package com.webevaluator.orchestrator.scenario;
+package com.webevaluator.scenario.monkey;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -6,8 +6,6 @@ import com.webevaluator.ai.gateway.model.AiModelConfig;
 import com.webevaluator.ai.gateway.service.ChatService;
 import com.webevaluator.core.scenario.ScenarioStep;
 import com.webevaluator.core.storage.ArtifactUploader;
-import com.webevaluator.scenario.monkey.DuringRunHook;
-import com.webevaluator.scenario.monkey.MonkeyScenarioStep;
 import com.webevaluator.uiactions.ImageDHash;
 import com.webevaluator.uiactions.PlaywrightActions;
 import lombok.RequiredArgsConstructor;

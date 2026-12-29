@@ -1,4 +1,4 @@
-package com.webevaluator.orchestrator.scenario;
+package com.webevaluator.scenario.monkey;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
