@@ -105,24 +105,23 @@ web_evaluator/
 │   ├── build.gradle
 │   └── src/main/java/com/webevaluator/oracle/OracleConfig.java
 │
-├── orchestrator/                  # Оркестрация задач, RAG/переиндексация и движок MONKEY_AI
+├── orchestrator/                  # Связующий модуль: жизненный цикл задач, планировщик, воркер, RAG-сервисы, адаптеры для ai-pipeline
 │   ├── README.md
 │   ├── build.gradle
 │   └── src/
 │       ├── main/java/com/webevaluator/orchestrator/
 │       │   ├── OrchestratorConfig.java
+│       │   ├── aipipeline/            # RagSearchAdapter, JobDataAdapter (порты ai-pipeline)
 │       │   ├── recovery/StaleJobRecovery.java
 │       │   ├── repository/JobRepository.java
-│       │   ├── scenario/
-│       │   │   ├── MonkeyAiDuringRunHook.java
-│       │   │   ├── MonkeyAiScenarioEngine.java   # бин monkey_aiScenarioEngine (ScenarioType.MONKEY_AI)
-│       │   │   └── ScenarioRegistry.java
-│       │   ├── scheduler/JobScheduler.java
-│       │   ├── service/           # FileMetaService, JobService, PostRunService, RagIndexService, RagReindexService, RagTextBuilder
+│       │   ├── scenario/ScenarioRegistry.java
+│       │   ├── scheduler/             # JobScheduler, ArtifactCleanupScheduler
+│       │   ├── service/               # FileMetaService, JobService, RagIndexService, RagReindexService, RagTextBuilder, SeedRunResolver
 │       │   └── worker/JobWorker.java
 │       └── test/java/com/webevaluator/orchestrator/
 │           ├── recovery/StaleJobRecoveryTest.java
 │           ├── service/JobServiceTest.java
+│           ├── service/SeedRunResolverTest.java
 │           └── worker/JobWorkerTest.java
 │
 ├── reporting/                     # Отчёты, S3-артефакты и векторное хранилище в S3
@@ -157,18 +156,28 @@ web_evaluator/
 │       ├── ExploratoryScenarioConfig.java
 │       └── ExploratoryScenarioStep.java
 │
-├── scenario-monkey/               # Monkey-тестирование — реализованный движок MONKEY
+├── scenario-monkey/               # Monkey-тестирование: движки MONKEY и MONKEY_AI
 │   ├── README.md
 │   ├── README_AI.md                  # Описание сценария MONKEY_AI
 │   ├── build.gradle
 │   └── src/
 │       ├── main/java/com/webevaluator/scenario/monkey/
 │       │   ├── DuringRunHook.java
+│       │   ├── MonkeyAiBackend.java          # реализация AiScenarioBackend из ai-pipeline
+│       │   ├── MonkeyAiDuringRunHook.java
+│       │   ├── MonkeyAiScenarioEngine.java   # бин monkey_aiScenarioEngine (ScenarioType.MONKEY_AI)
+│       │   ├── MonkeyAiSeedRunPolicy.java    # бин monkey_aiSeedRunPolicy
 │       │   ├── MonkeyConfig.java
 │       │   ├── MonkeyScenarioConfig.java
 │       │   ├── MonkeyScenarioEngine.java
 │       │   └── MonkeyScenarioStep.java
 │       └── test/java/com/webevaluator/scenario/monkey/MonkeyScenarioEngineTest.java
+│
+├── ai-pipeline/                      # Общий AI-пайплайн (pre-run, during-run, post-run) без привязки к конкретному сценарию
+│   ├── build.gradle
+│   └── src/main/java/com/webevaluator/aipipeline/
+│       ├── port/                     # AiScenarioBackend, JobDataPort, RagSearchPort, StepDescriber
+│       └── service/                  # AiScenarioPipeline, PostRunService
 │
 ├── security/                      # URL-политики безопасности
 │   ├── README.md
@@ -218,14 +227,14 @@ web_evaluator/
 |---|---|---|
 | **Ядро** | `app`, `core`, `api`, `security` | Точка входа и конфигурация Spring Boot, доменные сущности и интерфейсы, REST-контроллеры/DTO, URL-политики |
 | **Аутентификация** | `auth`, `credentials` | JWT, API-ключи, создание администратора; DTO эфемерных учётных данных |
-| **Оркестрация** | `orchestrator`, `reporting` | Жизненный цикл задач, планировщик, воркер, движок `MONKEY_AI`, RAG и переиндексация; отчёты, S3-артефакты и векторное хранилище |
-| **Сценарии** | `scenario-monkey`, `scenario-exploratory`, `scenario-bdd` | Реализованы `MonkeyScenarioEngine` (`MONKEY`) и `BddScenarioEngine` (`BDD`, без AI); `scenario-exploratory` содержит только конфигурацию/шаги |
+| **Оркестрация** | `orchestrator`, `ai-pipeline`, `reporting` | Жизненный цикл задач, планировщик, воркер, RAG и переиндексация, поиск задач по seed (`orchestrator`); общий AI-пайплайн MONKEY_AI (`ai-pipeline`); отчёты, S3-артефакты и векторное хранилище (`reporting`) |
+| **Сценарии** | `scenario-monkey`, `scenario-exploratory`, `scenario-bdd` | Реализованы `MonkeyScenarioEngine` (`MONKEY`), `MonkeyAiScenarioEngine` (`MONKEY_AI`) и `BddScenarioEngine` (`BDD`, без AI); `scenario-exploratory` содержит только конфигурацию/шаги |
 | **Инфраструктура** | `ui-actions`, `crawler`, `ai-gateway`, `oracle` | Playwright-обёртка, кредитные данные и dHash; заготовки `crawler`/`oracle`; интеграция с AI-провайдерами |
 | **Frontend** | `admin-ui/`, `landing/` | Статическая админ-панель (HTML/CSS/JS, раздаётся Nginx по `/admin/`); статическая лендинг-страница |
 
 ## Важные особенности структуры
 
-- `ScenarioRegistry` ищет движок по имени бина `<scenarioType.name().toLowerCase()>ScenarioEngine`. Сейчас движки есть для `MONKEY` (`MonkeyScenarioEngine` в `scenario-monkey`), `MONKEY_AI` (`MonkeyAiScenarioEngine` в `orchestrator`) и `BDD` (`BddScenarioEngine` в `scenario-bdd`).
+- `ScenarioRegistry` ищет движок по имени бина `<scenarioType.name().toLowerCase()>ScenarioEngine`. Сейчас движки есть для `MONKEY` (`MonkeyScenarioEngine` в `scenario-monkey`), `MONKEY_AI` (`MonkeyAiScenarioEngine` в `scenario-monkey`, AI-пайплайн в `ai-pipeline`) и `BDD` (`BddScenarioEngine` в `scenario-bdd`).
 - Для `EXPLORATORY` и `AI_DRIVEN` реализаций `ScenarioEngine` нет — соответствующие задачи завершаются ошибкой `No engine for scenario type`.
 - В `core` есть JPA-сущность `com.webevaluator.core.domain.Credential` (таблица `credentials`, используется `CredentialRepository` в `auth`), а модуль `credentials` содержит одноимённый DTO `com.webevaluator.credentials.Credential` для эфемерных учётных данных в `Job.credential_data`.
 - Подклассы шагов сценариев должны быть вручную зарегистрированы как Jackson-подтипы в `app/src/main/java/com/webevaluator/app/config/JacksonConfig.java` (сейчас `MonkeyScenarioStep`, `ExploratoryScenarioStep` и `BddScenarioStep`).
