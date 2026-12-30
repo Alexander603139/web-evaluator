@@ -23,8 +23,8 @@ public interface AiScenarioBackend {
      */
     BaseRun runBase(ScenarioContext context, JsonNode aiOpts, AiModelConfig duringRunVlm, boolean withHook);
 
-    /** Вписать рекомендации LLM-плана в конфиг сценария. */
-    String mergeConfig(JsonNode origCfg, EffectiveConfig ec, boolean smartPre, boolean fuzzInputs);
+    /** Вписать рекомендации LLM-плана в конфиг сценария. aiOpts — опции AI из конфига задачи. */
+    String mergeConfig(JsonNode origCfg, JsonNode aiOpts, EffectiveConfig ec);
 
     /** Дописать VLM-причины в шаги. Шаги, которые сценарий не умеет менять, возвращаются без изменений. */
     List<ScenarioStep> applyFailureReasons(List<ScenarioStep> steps, List<PostRunService.StepFailureReason> reasons);

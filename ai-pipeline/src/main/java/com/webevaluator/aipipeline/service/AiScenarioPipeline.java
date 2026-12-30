@@ -129,7 +129,7 @@ public class AiScenarioPipeline {
         boolean ragFound = !ragMatches.isEmpty();
 
         if (ec != null) {
-            effectiveConfig = backend.mergeConfig(cfg, ec, smartPre, fuzzInputs);
+            effectiveConfig = backend.mergeConfig(cfg, aiOpts, ec);
             configSource = seedRun ? "SEED_RUN" : (ragFound ? "AI_WITH_RAG" : "AI_ZERO_SHOT");
             for (var m : ragMatches) ragReferenceJobIds.add(m.jobId().toString());
         } else if (ragFound && !seedRun) {

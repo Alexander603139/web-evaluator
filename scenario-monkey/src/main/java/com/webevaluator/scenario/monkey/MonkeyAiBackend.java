@@ -62,7 +62,9 @@ public class MonkeyAiBackend implements AiScenarioBackend {
     }
 
     @Override
-    public String mergeConfig(JsonNode origCfg, EffectiveConfig ec, boolean smartPre, boolean fuzzInputs) {
+    public String mergeConfig(JsonNode origCfg, JsonNode aiOpts, EffectiveConfig ec) {
+        boolean smartPre = aiOpts.path("smartConfigPreRun").asBoolean(false);
+        boolean fuzzInputs = aiOpts.path("fuzzInputs").asBoolean(false);
         try {
             ObjectNode root = origCfg.deepCopy();
             if (smartPre && ec.weights() != null) {
