@@ -19,4 +19,8 @@ dependencies {
 
     testImplementation 'org.mockito:mockito-core'
     testImplementation 'org.mockito:mockito-junit-jupiter'
+
+    implementation project(':ai-pipeline')
+    implementation project(':ai-gateway')
+    implementation project(':auth')
 }

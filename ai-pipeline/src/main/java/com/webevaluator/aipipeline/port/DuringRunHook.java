@@ -1,4 +1,4 @@
-package com.webevaluator.scenario.monkey;
+package com.webevaluator.aipipeline.port;
 
 import com.webevaluator.core.scenario.ScenarioStep;
 import com.webevaluator.uiactions.PlaywrightActions;

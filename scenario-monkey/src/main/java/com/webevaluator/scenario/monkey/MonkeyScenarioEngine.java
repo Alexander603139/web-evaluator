@@ -1,6 +1,7 @@
 package com.webevaluator.scenario.monkey;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.webevaluator.aipipeline.port.DuringRunHook;
 import com.webevaluator.credentials.CredentialType;
 import com.webevaluator.core.scenario.ScenarioContext;
 import com.webevaluator.core.scenario.ScenarioEngine;

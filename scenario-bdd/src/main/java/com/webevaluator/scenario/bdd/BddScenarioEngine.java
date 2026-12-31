@@ -1,6 +1,7 @@
 package com.webevaluator.scenario.bdd;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.webevaluator.aipipeline.port.DuringRunHook;
 import com.webevaluator.core.scenario.ScenarioContext;
 import com.webevaluator.core.scenario.ScenarioEngine;
 import com.webevaluator.core.scenario.ScenarioResult;
@@ -27,6 +28,7 @@ public class BddScenarioEngine implements ScenarioEngine {
     private final BddParser parser;
     private final ObjectMapper objectMapper;
     private final CredentialApplier credentialApplier;
+    private final BddPlanExecutor planExecutor;
 
     @Override
     public boolean supportsSeed() {
@@ -35,9 +37,17 @@ public class BddScenarioEngine implements ScenarioEngine {
 
     @Override
     public ScenarioResult execute(ScenarioContext context) {
-        BddScenarioConfig config = parseConfig(context.getScenarioConfig());
-        BddParser.ParsedScenario scenario = parser.parse(config.getStepsText());
-        if (scenario.steps().isEmpty()) {
+        return executeWithHook(context, null);
+    }
+
+    public ScenarioResult executeWithHook(ScenarioContext context, DuringRunHook hook) {
+        String cfgJson = context.getEffectiveConfig() != null
+                ? context.getEffectiveConfig()
+                : context.getScenarioConfig();
+        BddScenarioConfig config = parseConfig(cfgJson);
+
+        List<BddScenarioConfig.ResolvedStep> stepsPlan = prepareSteps(config);
+        if (stepsPlan.isEmpty()) {
             throw new IllegalStateException("нет шагов");
         }
         long actualSeed = config.getSeed() != null ? config.getSeed() : new Random().nextLong();
@@ -46,6 +56,8 @@ public class BddScenarioEngine implements ScenarioEngine {
         playwright.setTimeouts(config.getElementTimeoutMs(), config.getNavigationTimeoutMs());
 
         List<ScenarioStep> steps = new ArrayList<>();
+        int mainStepCounter = 0;
+
         try {
             credentialApplier.applyHeaders(playwright, context.getCredential());
             playwright.navigate(context.getTargetUrl());
@@ -57,45 +69,58 @@ public class BddScenarioEngine implements ScenarioEngine {
 
             long startTime = System.currentTimeMillis();
             long maxDurationMillis = config.getMaxDurationSeconds() * 1000L;
-            for (BddParser.ParsedStep ps : scenario.steps()) {
+
+            for (BddScenarioConfig.ResolvedStep rs : stepsPlan) {
                 if (System.currentTimeMillis() - startTime > maxDurationMillis) {
                     log.info("BDD reached max duration limit");
                     steps.add(BddScenarioStep.builder()
-                            .stepNumber(steps.size() + 1).action("timeout").status("failed")
+                            .stepNumber(mainStepCounter + 1).action("timeout").status("failed")
                             .errors(List.of("Превышено максимальное время выполнения: "
                                     + config.getMaxDurationSeconds() + " с"))
                             .timestamp(OffsetDateTime.now())
+                            .featureName(config.getFeatureName())
                             .build());
                     break;
                 }
-                BddScenarioStep step = runStep(steps.size() + 1, ps, playwright, context);
+
+                mainStepCounter++;
+                BddScenarioStep step = runStep(mainStepCounter, rs, playwright, context, config.getFeatureName());
                 steps.add(step);
+
+                if (hook != null) {
+                    try {
+                        List<ScenarioStep> extras = hook.afterStep(mainStepCounter, playwright);
+                        if (extras != null && !extras.isEmpty()) steps.addAll(extras);
+                    } catch (Exception e) {
+                        log.warn("DuringRunHook failed at step {}: {}", mainStepCounter, e.getMessage());
+                    }
+                }
+
                 if ("failed".equals(step.getStatus()) && config.isStopOnFailure()) {
                     log.warn("BDD stopped early due to failure (stopOnFailure=true)");
                     break;
                 }
-                if (config.getThrottleMs() > 0) {
-                    throttle(config.getThrottleMs());
-                }
+                if (config.getThrottleMs() > 0) throttle(config.getThrottleMs());
             }
         } catch (Exception e) {
             log.error("BDD scenario failed", e);
             steps.add(BddScenarioStep.builder()
-                    .stepNumber(steps.size() + 1)
+                    .stepNumber(mainStepCounter + 1)
                     .action("fatal_error")
                     .status("failed")
                     .errors(List.of(String.valueOf(e.getMessage())))
                     .timestamp(OffsetDateTime.now())
+                    .featureName(config.getFeatureName())
                     .build());
         } finally {
-            try {
-                playwright.close();
-            } catch (Exception ignored) {
+            if (hook != null) {
+                try { hook.onBeforeClose(playwright); }
+                catch (Exception e) { log.warn("onBeforeClose failed: {}", e.getMessage()); }
             }
+            try { playwright.close(); } catch (Exception ignored) {}
         }
 
         int errorCount = (int) steps.stream().filter(s -> "failed".equals(s.getStatus())).count();
-
         return ScenarioResult.builder()
                 .totalSteps(steps.size())
                 .errorCount(errorCount)
@@ -105,18 +130,41 @@ public class BddScenarioEngine implements ScenarioEngine {
                 .build();
     }
 
-    private BddScenarioStep runStep(int n, BddParser.ParsedStep ps, PlaywrightActions playwright,
-                                    ScenarioContext context) {
+    private List<BddScenarioConfig.ResolvedStep> prepareSteps(BddScenarioConfig config) {
+        if (config.getResolvedSteps() != null && !config.getResolvedSteps().isEmpty()) {
+            return config.getResolvedSteps();
+        }
+        // fallback: pre-processor не отработал → legacy BDD-путь
+        String text = config.getStepsText() != null ? config.getStepsText() : config.getGherkinText();
+        if (text == null || text.isBlank()) return List.of();
+        BddParser.ParsedScenario scenario = parser.parse(text);
+        List<BddScenarioConfig.ResolvedStep> out = new ArrayList<>();
+        for (BddParser.ParsedStep ps : scenario.steps()) {
+            BddScenarioConfig.ResolvedStep rs = new BddScenarioConfig.ResolvedStep();
+            rs.setAction(ps.recognized() ? ps.action() : "unresolved");
+            rs.setArgs(ps.args());
+            rs.setGherkinLine(ps.line());
+            out.add(rs);
+        }
+        return out;
+    }
+
+    private BddScenarioStep runStep(int n, BddScenarioConfig.ResolvedStep rs, PlaywrightActions playwright,
+                                    ScenarioContext context, String defaultFeatureName) {
         OffsetDateTime now = OffsetDateTime.now();
-        if (!ps.recognized()) {
-            String reason = ps.reason() != null ? ps.reason() : "Шаг не распознан";
+        String gherkinLine = rs.getGherkinLine();
+        String featureName = rs.getFeatureName() != null ? rs.getFeatureName() : defaultFeatureName;
+
+        if ("unresolved".equals(rs.getAction())) {
             return BddScenarioStep.builder()
-                    .stepNumber(n).gherkinLine(ps.line()).action(ps.action()).args(ps.args())
-                    .timestamp(now).status("failed").errors(List.of(reason))
+                    .stepNumber(n).gherkinLine(gherkinLine).action("unresolved").args(rs.getArgs())
+                    .timestamp(now).status("failed").errors(List.of("Команда не распознана"))
+                    .featureName(featureName).scenarioName(rs.getScenarioName())
+                    .scenarioIndex(rs.getScenarioIndex())
                     .build();
         }
 
-        Map<String, String> args = ps.args();
+        Map<String, String> args = rs.getArgs() != null ? rs.getArgs() : Map.of();
         String expected = args.get("expected");
         String actual = null;
         String status = "success";
@@ -125,7 +173,7 @@ public class BddScenarioEngine implements ScenarioEngine {
         String screenshotFile = null;
 
         try {
-            Check check = perform(ps.action(), args, playwright);
+            Check check = perform(rs.getAction(), args, playwright);
             if (check != null) {
                 expected = check.expected();
                 actual = check.actual();
@@ -153,25 +201,29 @@ public class BddScenarioEngine implements ScenarioEngine {
         }
 
         return BddScenarioStep.builder()
-                .stepNumber(n).gherkinLine(ps.line()).action(ps.action()).args(ps.args())
+                .stepNumber(n).gherkinLine(gherkinLine).action(rs.getAction()).args(rs.getArgs())
                 .timestamp(now).status(status).errors(errors)
                 .expected(expected).actual(actual)
                 .screenshotUrl(screenshotUrl).screenshotFile(screenshotFile)
+                .featureName(featureName).scenarioName(rs.getScenarioName())
+                .scenarioIndex(rs.getScenarioIndex())
                 .build();
     }
 
     private static void throttle(int ms) {
-        try {
-            Thread.sleep(ms);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
+        try { Thread.sleep(ms); }
+        catch (InterruptedException e) { Thread.currentThread().interrupt(); }
     }
 
     private record Check(String expected, String actual) {}
 
     private Check perform(String action, Map<String, String> a, PlaywrightActions pw) {
         switch (action) {
+            case "plan" -> {
+                String planJson = a.get("plan");
+                BddPlanExecutor.ExecResult res = planExecutor.execute(planJson, pw);
+                return res != null ? new Check(res.expected(), res.actual()) : null;
+            }
             case "click" -> pw.click(a.get("target"));
             case "doubleClick" -> pw.doubleClick(a.get("target"));
             case "hover" -> pw.hover(a.get("target"));

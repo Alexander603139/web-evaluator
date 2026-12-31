@@ -10,7 +10,7 @@ import lombok.experimental.SuperBuilder;
 import java.util.Map;
 
 @Getter
-@SuperBuilder
+@SuperBuilder(toBuilder = true)
 @NoArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 @JsonTypeName("BDD")
@@ -20,4 +20,9 @@ public class BddScenarioStep extends ScenarioStep {
     private Map<String, String> args;
     private String expected;
     private String actual;
+
+    // BDD-AI: иерархия для живой документации
+    private String featureName;
+    private String scenarioName;
+    private Integer scenarioIndex;
 }
