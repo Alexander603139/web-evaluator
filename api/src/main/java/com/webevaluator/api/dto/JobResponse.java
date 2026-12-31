@@ -68,5 +68,13 @@ public class JobResponse {
         private String expected;
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private String actual;
+
+        // BDD-AI: иерархия
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private String featureName;
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private String scenarioName;
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private Integer scenarioIndex;
     }
 }

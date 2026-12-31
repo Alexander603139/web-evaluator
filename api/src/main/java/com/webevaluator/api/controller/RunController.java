@@ -119,9 +119,10 @@ public class RunController {
                 .startedAt(job.getStartedAt())
                 .finishedAt(job.getFinishedAt())
                 .error(job.getError())
-                .requestParams(job.getRequestParams()) // <--- ДОБАВИЛИ
-                .comment(job.getComment())             // <--- ДОБАВИЛИ
-                .isSaved(isSaved);                     // <--- ДОБАВИЛИ
+                .requestParams(job.getRequestParams())
+                .comment(job.getComment())
+                .isSaved(isSaved)
+                .seed(job.getSeed() != null ? job.getSeed().toString() : null);
 
         reportService.getReport(jobId).ifPresent(report -> {
             try {
