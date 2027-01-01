@@ -64,6 +64,14 @@
             seed: null, maxDurationSeconds: 300, throttleMs: 0,
             elementTimeoutMs: 3000, navigationTimeoutMs: 30000,
             stopOnFailure: false
+        }, null, 2),
+
+        BDD_AI: JSON.stringify({
+            seed: null, maxDurationSeconds: 60, throttleMs: 200,
+            elementTimeoutMs: 3000, navigationTimeoutMs: 30000,
+            stopOnFailure: false,
+            gherkinText: "",
+            mode: "GHERKIN"
         }, null, 2)
     };
 
@@ -72,7 +80,7 @@
 
     function toggleErrorScreenshots() {
         const t = scenarioTypeSelect.value;
-        errorScreenshotsGroup.style.display = (t === 'MONKEY' || t === 'MONKEY_AI' || t === 'BDD') ? 'block' : 'none';
+        errorScreenshotsGroup.style.display = (t === 'MONKEY' || t === 'MONKEY_AI' || t === 'BDD' || t === 'BDD_AI') ? 'block' : 'none';
     }
 
     scenarioTypeSelect.addEventListener('change', (e) => {
@@ -81,6 +89,7 @@
         toggleMonkeyAiBlock();
         toggleErrorScreenshots();
         toggleBddBlock();
+        toggleBddAiBlock();
         refreshAiDisabled();
         refreshSeedMode();
     });
@@ -141,7 +150,7 @@
             }
         }
 
-        if (!seedRun && (scenarioType === 'MONKEY' || scenarioType === 'MONKEY_AI' || scenarioType === 'BDD') && errorScreenshotsCb.checked) {
+        if (!seedRun && (scenarioType === 'MONKEY' || scenarioType === 'MONKEY_AI' || scenarioType === 'BDD' || scenarioType === 'BDD_AI') && errorScreenshotsCb.checked) {
             const base = JSON.parse(scenarioConfig);
             base.errorScreenshots = true;
             scenarioConfig = JSON.stringify(base);
@@ -157,14 +166,29 @@
             scenarioConfig = JSON.stringify(base);
         }
 
-        // Если MONKEY-AI: дописать aiOptions (не в seed-режиме: они берутся из исходной задачи)
-        if (!seedRun && scenarioType === 'MONKEY_AI') {
+        if (!seedRun && scenarioType === 'BDD_AI') {
+            const gherkinText = bddAiGherkin.value.trim();
+            if (!gherkinText) {
+                return window.wev.showMessage(msg, 'Введите Gherkin-сценарий', 'error');
+            }
+            try {
+                const base = JSON.parse(scenarioConfig);
+                base.gherkinText = gherkinText;
+                base.mode = 'GHERKIN';
+                scenarioConfig = JSON.stringify(base);
+            } catch (e) {
+                return window.wev.showMessage(msg, 'Ошибка сборки конфигурации: ' + e.message, 'error');
+            }
+        }
+
+        // Если AI-сценарий (MONKEY_AI или BDD_AI): дописать aiOptions
+        if (!seedRun && (scenarioType === 'MONKEY_AI' || scenarioType === 'BDD_AI')) {
             try {
                 const base = JSON.parse(scenarioConfig);
                 const _thr = parseFloat(ragThresholdInput.value);
                 const _int = parseInt(vlmIntervalInput.value, 10);
 
-                base.aiOptions = {
+                const aiOpts = {
                     embeddingModelId: embSelect.value || null,
                     llmModelId: llmSelect.value || null,
                     vlmModelId: vlmSelect.value || null,
@@ -178,6 +202,17 @@
                     vlmFailureValidation: vlmFailvalCb.checked,
                     vlmGoalCheck: vlmGoalCb.checked
                 };
+
+                if (scenarioType === 'BDD_AI') {
+                    const enableStepGen = document.getElementById('ai-bdd-enable-stepgen');
+                    const finalScreenshot = document.getElementById('ai-bdd-final-screenshot');
+                    const registryMyOnly = document.getElementById('ai-bdd-registry-my-only');
+                    if (enableStepGen) aiOpts.enableAiStepGeneration = enableStepGen.checked;
+                    if (finalScreenshot) aiOpts.finalScreenshot = finalScreenshot.checked;
+                    if (registryMyOnly) aiOpts.registryMyOnly = registryMyOnly.checked;
+                }
+
+                base.aiOptions = aiOpts;
                 scenarioConfig = JSON.stringify(base);
             } catch (e) {
                 return window.wev.showMessage(msg, 'Ошибка сборки aiOptions: ' + e.message, 'error');
@@ -202,7 +237,7 @@
         try {
             const res = await window.wev.api.createRun(payload);
             // res = { jobId: "...", status: "PENDING" }
-            if (scenarioType === 'MONKEY_AI' && !seedRun) {
+            if ((scenarioType === 'MONKEY_AI' || scenarioType === 'BDD_AI') && !seedRun) {
                 try {
                     await window.wev.api.setUserAiSelection({
                         embeddingModelId: embSelect.value || null,
@@ -248,11 +283,14 @@
     let aiModelsLoaded = false;
 
     function toggleMonkeyAiBlock() {
-        const isAi = scenarioTypeSelect.value === 'MONKEY_AI';
+        const t = scenarioTypeSelect.value;
+        const isAi = t === 'MONKEY_AI' || t === 'BDD_AI';
         monkeyAiBlock.style.display = isAi ? 'block' : 'none';
         if (isAi && !aiModelsLoaded) loadAiModelsAndSelection();
-    }
 
+        const extraBlock = document.getElementById('bdd-ai-extra-block');
+        if (extraBlock) extraBlock.style.display = (t === 'BDD_AI') ? 'block' : 'none';
+    }
     async function loadAiModelsAndSelection() {
         try {
             const [models, selection] = await Promise.all([
@@ -284,7 +322,8 @@
     }
 
     function refreshAiDisabled() {
-        const isAi = scenarioTypeSelect.value === 'MONKEY_AI';
+        const t = scenarioTypeSelect.value;
+        const isAi = t === 'MONKEY_AI' || t === 'BDD_AI';
         if (!isAi) return;
 
         const seedPresent = checkSeedConfig(scenarioConfigTextarea.value).seedRun;
@@ -316,6 +355,18 @@
         vlmGoalCb.disabled = noVlm || commentEmpty;
         vlmIntervalGroup.style.display = vlmDuringCb.checked ? 'block' : 'none';
         vlmIntervalInput.disabled = !vlmDuringCb.checked;
+
+        if (t === 'BDD_AI') {
+            const enableStepGen = document.getElementById('ai-bdd-enable-stepgen');
+            if (enableStepGen) {
+                const noLlm = seedPresent || noModels || !llmSelect.value;
+                enableStepGen.disabled = noLlm;
+            }
+            ['ai-bdd-final-screenshot', 'ai-bdd-registry-my-only'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.disabled = seedPresent;
+            });
+        }
     }
 
     // ============ SEED ============
@@ -364,6 +415,12 @@
         bddFileInput.disabled = seedRun;
         bddUploadBtn.disabled = seedRun;
         bddValidateBtn.disabled = seedRun;
+
+        if (bddAiGherkin) bddAiGherkin.disabled = seedRun;
+        if (bddAiFile) bddAiFile.disabled = seedRun;
+        if (bddAiUploadBtn) bddAiUploadBtn.disabled = seedRun;
+        if (bddAiPreviewBtn) bddAiPreviewBtn.disabled = seedRun;
+
         monkeyAiBlock.style.opacity = seedRun ? '0.5' : '';
         monkeyAiBlock.style.pointerEvents = seedRun ? 'none' : '';
     }
@@ -379,6 +436,10 @@
     [embSelect, llmSelect, vlmSelect].forEach(el => el.addEventListener('change', refreshAiDisabled));
     [useRagCb, smartPreCb, fuzzInputsCb, reproPostCb, vlmDuringCb, vlmFailvalCb, vlmGoalCb].forEach(el =>
     el.addEventListener('change', refreshAiDisabled));
+    ['ai-bdd-enable-stepgen', 'ai-bdd-final-screenshot', 'ai-bdd-registry-my-only'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('change', refreshAiDisabled);
+    });
     commentInput.addEventListener('input', refreshAiDisabled);
     scenarioConfigTextarea.addEventListener('input', () => refreshAiDisabled());
     scenarioConfigTextarea.addEventListener('blur', () => refreshAiDisabled());
@@ -399,6 +460,68 @@
         bddBlock.style.display = isBdd ? 'block' : 'none';
         monkeyConfigHints.style.display = isBdd ? 'none' : 'flex';
         bddConfigHints.style.display = isBdd ? 'flex' : 'none';
+    }
+
+    const bddAiPreviewBtn = document.getElementById('bdd-ai-preview-btn');
+    const bddAiPreviewWrap = document.getElementById('bdd-ai-preview-wrap');
+    const bddAiPreviewBody = document.getElementById('bdd-ai-preview-body');
+    const bddAiPreviewSummary = document.getElementById('bdd-ai-preview-summary');
+
+    if (bddAiPreviewBtn) {
+        bddAiPreviewBtn.addEventListener('click', async () => {
+            window.wev.hideMessage(msg);
+            const gherkin = document.getElementById('bdd-ai-gherkin').value.trim();
+            if (!gherkin) {
+                return window.wev.showMessage(msg, 'Введите Gherkin-сценарий', 'error');
+            }
+
+            const orig = bddAiPreviewBtn.textContent;
+            bddAiPreviewBtn.disabled = true;
+            bddAiPreviewBtn.innerHTML = '<span class="spinner"></span> Проверка…';
+            try {
+                const res = await window.wev.api.previewBddAi(gherkin);
+                renderBddAiPreview(res);
+            } catch (err) {
+                window.wev.showMessage(msg, 'Ошибка предпросмотра: ' + (err.message || err), 'error');
+            } finally {
+                bddAiPreviewBtn.textContent = orig;
+                bddAiPreviewBtn.disabled = false;
+            }
+        });
+    }
+
+    function renderBddAiPreview(res) {
+        bddAiPreviewWrap.style.display = 'block';
+        bddAiPreviewSummary.innerHTML = '';
+        bddAiPreviewBody.innerHTML = '';
+
+        if (res.errors && res.errors.length > 0) {
+            const errDiv = document.createElement('div');
+            errDiv.className = 'alert alert-error';
+            errDiv.innerHTML = res.errors.map(e => window.wev.escapeHtml(e)).join('<br>');
+            bddAiPreviewSummary.appendChild(errDiv);
+        } else {
+            const okDiv = document.createElement('div');
+            okDiv.className = res.valid ? 'alert alert-success' : 'alert alert-error';
+            okDiv.textContent = res.valid ? 'Gherkin валиден' : 'Есть ошибки в Gherkin';
+            bddAiPreviewSummary.appendChild(okDiv);
+        }
+
+        (res.steps || []).forEach(s => {
+            const tr = document.createElement('tr');
+            const statusClass = s.mappingStatus === 'FOUND' ? 'badge-success'
+            : s.mappingStatus === 'NEEDS_AI' ? 'badge-pending'
+            : 'badge-failed';
+            const statusText = s.mappingStatus === 'FOUND' ? 'Найден Step Definition'
+            : s.mappingStatus === 'NEEDS_AI' ? 'Требуется генерация AI'
+            : s.mappingStatus || '—';
+            tr.innerHTML = `
+              <td class="mono text-sm">${window.wev.escapeHtml(s.gherkinLine || '')}</td>
+              <td><span class="badge ${statusClass}">${window.wev.escapeHtml(statusText)}</span></td>
+              <td class="mono text-sm">${window.wev.escapeHtml(s.plannedLocator || '—')}</td>
+            `;
+            bddAiPreviewBody.appendChild(tr);
+        });
     }
 
     bddUploadBtn.addEventListener('click', () => bddFileInput.click());

@@ -194,6 +194,11 @@
         }),
         getBddSteps: () => apiFetch('/api/v1/bdd/steps'),
 
+        // BDD-AI
+        previewBddAi: (gherkinText) => apiFetch('/api/v1/bdd-ai/preview', {
+            method: 'POST', body: JSON.stringify({ gherkinText })
+        }),
+
         // RAG reindex
         startRagReindex: () => apiFetch('/api/v1/rag/reindex', { method: 'POST' }),
         getRagReindexStatus: () => apiFetch('/api/v1/rag/reindex/status'),

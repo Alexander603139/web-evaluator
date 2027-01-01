@@ -133,8 +133,10 @@ public class RunController {
 
                 List<JobResponse.Step> steps = objectMapper.readValue(
                         report.getSteps(), new TypeReference<>() {});
+                Map<String, Object> artifacts = objectMapper.readValue(
+                        report.getArtifacts(), new TypeReference<Map<String, Object>>() {});
                 builder.report(JobResponse.ReportData.builder()
-                        .summary(summary).steps(steps).build());
+                        .summary(summary).steps(steps).artifacts(artifacts).build());
             } catch (Exception e) {
                 log.error("Failed to parse report for job {}", jobId, e);
             }

@@ -46,6 +46,7 @@
                     <option value="MONKEY">MONKEY (случайные действия)</option>
                     <option value="MONKEY_AI">MONKEY-AI (умное хаотичное тестирование)</option>
                     <option value="BDD">BDD (шаги сценария)</option>
+                    <option value="BDD_AI">BDD-AI (Gherkin + AI)</option>
                 </select>
             </div>
 
@@ -57,7 +58,10 @@
                                   placeholder="нажимаю на кнопку «Войти»"></textarea>
                         <ul id="bdd-suggest" class="bdd-suggest" role="listbox"></ul>
                     </div>
-                    <div class="hint">Одна строка — один шаг. Можно загрузить файл .txt или .json. Нераспознанные шаги не останавливают запуск: они будут отмечены как ошибки. В начале строки появляется список команд: выберите мышью или стрелками ↑/↓ и нажмите Tab.</div>
+                    <div class="hint">Одна строка — один шаг. Можно загрузить файл .txt или .json. Нераспознанные шаги
+                        не останавливают запуск: они будут отмечены как ошибки. В начале строки появляется список
+                        команд: выберите мышью или стрелками ↑/↓ и нажмите Tab.
+                    </div>
                 </div>
                 <div class="flex" style="gap: 8px; flex-wrap: wrap;">
                     <button type="button" class="btn btn-secondary btn-sm" id="bdd-upload-btn">Загрузить файл</button>
@@ -65,16 +69,56 @@
                     <input type="file" id="bdd-file" accept=".txt,.json" style="display: none;">
                 </div>
                 <div id="bdd-validation" style="margin-top: 12px;"></div>
+                <div id="bdd-ai-block" class="card mb-4" style="display: none; background: var(--bg-alt);">
+                    <div class="form-group">
+                        <label for="bdd-ai-gherkin">Gherkin-сценарий</label>
+                        <textarea class="textarea" id="bdd-ai-gherkin" rows="12" spellcheck="false"
+                                  placeholder="Feature: Login
+  Scenario: Success
+    Given заголовок страницы равен Example
+    Then элемент (h1) виден"></textarea>
+                        <div class="hint">
+                            Поддерживаются Feature, Scenario, Scenario Outline + Examples, Background.
+                            Можно загрузить файл .txt, .json или .feature.
+                        </div>
+                    </div>
+                    <div class="flex" style="gap: 8px; flex-wrap: wrap;">
+                        <button type="button" class="btn btn-secondary btn-sm" id="bdd-ai-preview-btn">Предпросмотр
+                            шагов
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="bdd-ai-upload-btn">Загрузить файл
+                        </button>
+                        <input type="file" id="bdd-ai-file" accept=".txt,.json,.feature" style="display: none;">
+                        <span class="text-muted text-xs" id="bdd-ai-preview-hint" style="align-self:center;">Dry-run: без вызова LLM</span>
+                    </div>
+                    <div id="bdd-ai-preview-wrap" style="display:none; margin-top: 12px;">
+                        <div id="bdd-ai-preview-summary" style="margin-bottom: 8px;"></div>
+                        <div class="table-wrap">
+                            <table class="table">
+                                <thead>
+                                <tr>
+                                    <th>Шаг</th>
+                                    <th style="width:230px;">Статус маппинга</th>
+                                    <th style="width:180px;">Планируемый локатор</th>
+                                </tr>
+                                </thead>
+                                <tbody id="bdd-ai-preview-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <div class="form-group" id="error-screenshots-group">
                 <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                    <input type="checkbox" id="error-screenshots"> Скриншоты при ошибках (ссылка под каждым красным комментарием в отчёте)
+                    <input type="checkbox" id="error-screenshots"> Скриншоты при ошибках (ссылка под каждым красным
+                    комментарием в отчёте)
                 </label>
             </div>
 
             <div id="seed-mode-msg" class="alert alert-info" style="display:none; margin-bottom: 16px;">
-                Запуск по seed: URL, шаги, скриншоты и AI-настройки берутся из исходной задачи с этим seed. Выберите тот же сценарий и введите Credentials, если нужны.
+                Запуск по seed: URL, шаги, скриншоты и AI-настройки берутся из исходной задачи с этим seed. Выберите тот
+                же сценарий и введите Credentials, если нужны.
             </div>
             <div class="form-group">
                 <label for="scenarioConfig">Конфигурация (JSON)</label>
@@ -95,35 +139,56 @@
                   "blacklistSelectors": ["#logout", ".btn-delete"],
                   "stopOnFailure": false
                 }</textarea>
-                <div id="monkey-config-hints" class="hint" style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; align-items: center;">
-                    <span title="Зерно генерации (null - авто)" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">seed</span>
-                    <span title="Максимальное количество действий" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">totalActions</span>
-                    <span title="Максимальное время выполнения (сек)" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">maxDurationSeconds</span>
-                    <span title="Пауза между действиями (мс)" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">throttleMs</span>
-                    <span title="Время ожидания элемента на странице (мс)" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">elementTimeoutMs</span>
-                    <span title="Время ожидания загрузки страницы (мс)" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">navigationTimeoutMs</span>
-                    <span title="Вес кликов (в сумме 100)" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">clickWeight</span>
+                <div id="monkey-config-hints" class="hint"
+                     style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; align-items: center;">
+                    <span title="Зерно генерации (null - авто)"
+                          style="border-bottom: 1px dashed var(--text-muted); cursor:help;">seed</span>
+                    <span title="Максимальное количество действий"
+                          style="border-bottom: 1px dashed var(--text-muted); cursor:help;">totalActions</span>
+                    <span title="Максимальное время выполнения (сек)"
+                          style="border-bottom: 1px dashed var(--text-muted); cursor:help;">maxDurationSeconds</span>
+                    <span title="Пауза между действиями (мс)"
+                          style="border-bottom: 1px dashed var(--text-muted); cursor:help;">throttleMs</span>
+                    <span title="Время ожидания элемента на странице (мс)"
+                          style="border-bottom: 1px dashed var(--text-muted); cursor:help;">elementTimeoutMs</span>
+                    <span title="Время ожидания загрузки страницы (мс)"
+                          style="border-bottom: 1px dashed var(--text-muted); cursor:help;">navigationTimeoutMs</span>
+                    <span title="Вес кликов (в сумме 100)"
+                          style="border-bottom: 1px dashed var(--text-muted); cursor:help;">clickWeight</span>
                     <span title="Вес ввода текста" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">typeWeight</span>
-                    <span title="Вес скроллов и свайпов" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">scrollWeight</span>
+                    <span title="Вес скроллов и свайпов"
+                          style="border-bottom: 1px dashed var(--text-muted); cursor:help;">scrollWeight</span>
                     <span title="Вес нажатий клавиш" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">keyboardWeight</span>
-                    <span title="Вес двойного клика по кнопкам и ссылкам" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">doubleClickWeight</span>
-                    <span title="Вес навигации (назад/обновить)" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">navigationWeight</span>
+                    <span title="Вес двойного клика по кнопкам и ссылкам"
+                          style="border-bottom: 1px dashed var(--text-muted); cursor:help;">doubleClickWeight</span>
+                    <span title="Вес навигации (назад/обновить)"
+                          style="border-bottom: 1px dashed var(--text-muted); cursor:help;">navigationWeight</span>
                     <span title="Не уходить с домена" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">stayOnDomain</span>
-                    <span title="Игнорируемые CSS-селекторы" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">blacklistSelectors</span>
-                    <span title="Остановиться при первой ошибке" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">stopOnFailure</span>
+                    <span title="Игнорируемые CSS-селекторы"
+                          style="border-bottom: 1px dashed var(--text-muted); cursor:help;">blacklistSelectors</span>
+                    <span title="Остановиться при первой ошибке"
+                          style="border-bottom: 1px dashed var(--text-muted); cursor:help;">stopOnFailure</span>
                 </div>
-                <div id="bdd-config-hints" class="hint" style="display: none; flex-wrap: wrap; gap: 8px; margin-top: 8px; align-items: center;">
-                    <span title="Зерно для повторного запуска того же теста (null - авто)" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">seed</span>
-                    <span title="Максимальное время выполнения (сек) — защита от зависания" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">maxDurationSeconds</span>
-                    <span title="Пауза между шагами (мс), для имитации скорости человека" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">throttleMs</span>
-                    <span title="Время ожидания элемента на странице (мс)" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">elementTimeoutMs</span>
-                    <span title="Время ожидания загрузки страницы (мс)" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">navigationTimeoutMs</span>
-                    <span title="Остановиться при первой ошибке шага" style="border-bottom: 1px dashed var(--text-muted); cursor:help;">stopOnFailure</span>
+                <div id="bdd-config-hints" class="hint"
+                     style="display: none; flex-wrap: wrap; gap: 8px; margin-top: 8px; align-items: center;">
+                    <span title="Зерно для повторного запуска того же теста (null - авто)"
+                          style="border-bottom: 1px dashed var(--text-muted); cursor:help;">seed</span>
+                    <span title="Максимальное время выполнения (сек) — защита от зависания"
+                          style="border-bottom: 1px dashed var(--text-muted); cursor:help;">maxDurationSeconds</span>
+                    <span title="Пауза между шагами (мс), для имитации скорости человека"
+                          style="border-bottom: 1px dashed var(--text-muted); cursor:help;">throttleMs</span>
+                    <span title="Время ожидания элемента на странице (мс)"
+                          style="border-bottom: 1px dashed var(--text-muted); cursor:help;">elementTimeoutMs</span>
+                    <span title="Время ожидания загрузки страницы (мс)"
+                          style="border-bottom: 1px dashed var(--text-muted); cursor:help;">navigationTimeoutMs</span>
+                    <span title="Остановиться при первой ошибке шага"
+                          style="border-bottom: 1px dashed var(--text-muted); cursor:help;">stopOnFailure</span>
                 </div>
             </div>
             <div class="form-group">
                 <label for="comment">Комментарий / Цель теста</label>
-                <input class="input" type="text" id="comment" placeholder="Например: проверить работу корзины при добавлении товара" maxlength="1000"
+                <input class="input" type="text" id="comment"
+                       placeholder="Например: проверить работу корзины при добавлении товара" maxlength="1000"
                        autocomplete="off" form="no-form">
                 <div class="hint">Для MONKEY-AI используется в goal-check и сохраняется в RAG.</div>
             </div>
@@ -136,22 +201,32 @@
                     <div class="form-group">
                         <label>Embedding (поиск похожих тестов в RAG)</label>
                         <div class="flex" style="gap: 8px;">
-                            <select class="select" id="ai-embedding-select" style="flex:1;"><option value="">— выберите модель —</option></select>
-                            <button type="button" class="btn btn-secondary btn-sm" data-test-role="EMBEDDING">Проверить</button>
+                            <select class="select" id="ai-embedding-select" style="flex:1;">
+                                <option value="">— выберите модель —</option>
+                            </select>
+                            <button type="button" class="btn btn-secondary btn-sm" data-test-role="EMBEDDING">
+                                Проверить
+                            </button>
                         </div>
                     </div>
                     <div class="form-group">
                         <label>LLM (анализ страницы и логов)</label>
                         <div class="flex" style="gap: 8px;">
-                            <select class="select" id="ai-llm-select" style="flex:1;"><option value="">— выберите модель —</option></select>
-                            <button type="button" class="btn btn-secondary btn-sm" data-test-role="CHAT">Проверить</button>
+                            <select class="select" id="ai-llm-select" style="flex:1;">
+                                <option value="">— выберите модель —</option>
+                            </select>
+                            <button type="button" class="btn btn-secondary btn-sm" data-test-role="CHAT">Проверить
+                            </button>
                         </div>
                     </div>
                     <div class="form-group" style="margin-bottom: 0;">
                         <label>Vision / VLM (проверка скриншотов)</label>
                         <div class="flex" style="gap: 8px;">
-                            <select class="select" id="ai-vlm-select" style="flex:1;"><option value="">— выберите модель —</option></select>
-                            <button type="button" class="btn btn-secondary btn-sm" data-test-role="VISION">Проверить</button>
+                            <select class="select" id="ai-vlm-select" style="flex:1;">
+                                <option value="">— выберите модель —</option>
+                            </select>
+                            <button type="button" class="btn btn-secondary btn-sm" data-test-role="VISION">Проверить
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -163,7 +238,8 @@
                     </label>
                     <div class="form-group" style="margin-bottom: 0;">
                         <label for="ai-rag-threshold">Порог сходства (0.0 – 1.0)</label>
-                        <input type="number" class="input" id="ai-rag-threshold" min="0" max="1" step="0.05" value="0.8" style="width: 140px;">
+                        <input type="number" class="input" id="ai-rag-threshold" min="0" max="1" step="0.05" value="0.8"
+                               style="width: 140px;">
                     </div>
                 </div>
 
@@ -174,7 +250,8 @@
                     </label>
                     <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin-bottom: 8px;"
                            title="LLM проанализирует поля ввода и подготовит пул значений — валидные граничные (эмодзи, RTL, длинные строки) и «ядовитые» (SQL-инъекции, XSS, спецсимволы). Обычный случайный текст не проходит валидацию, а эти значения её пробьют или сломают бэкенд.">
-                        <input type="checkbox" id="ai-fuzz-inputs"> Добавлять «ядовитые» и граничные значения в поля (Smart Fuzzing)
+                        <input type="checkbox" id="ai-fuzz-inputs"> Добавлять «ядовитые» и граничные значения в поля
+                        (Smart Fuzzing)
                     </label>
                     <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
                         <input type="checkbox" id="ai-repro-postrun"> Генерация воспроизводимого отчёта (Post-run)
@@ -188,7 +265,8 @@
                     </label>
                     <div class="form-group" id="ai-vlm-interval-group" style="display:none;">
                         <label for="ai-vlm-interval">Интервал проверки (в шагах)</label>
-                        <input type="number" class="input" id="ai-vlm-interval" min="5" max="50" value="15" style="width: 120px;">
+                        <input type="number" class="input" id="ai-vlm-interval" min="5" max="50" value="15"
+                               style="width: 120px;">
                     </div>
                     <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin-bottom: 8px;">
                         <input type="checkbox" id="ai-vlm-failval"> Валидация падений по скриншоту (Post-run)
@@ -197,6 +275,20 @@
                         <input type="checkbox" id="ai-vlm-goalcheck"> Проверка достижения цели (Post-run)
                     </label>
                 </div>
+
+                <div class="card mb-4" id="bdd-ai-extra-block" style="background: var(--bg-alt); display: none;">
+                    <h2 class="card__title">BDD-AI: дополнительные опции</h2>
+                    <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin-bottom: 8px;">
+                        <input type="checkbox" id="ai-bdd-enable-stepgen"> Разрешить AI-генерацию шагов (JSON-план для нераспознанных)
+                    </label>
+                    <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin-bottom: 8px;">
+                        <input type="checkbox" id="ai-bdd-final-screenshot"> Финальный скриншот
+                    </label>
+                    <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                        <input type="checkbox" id="ai-bdd-registry-my-only"> Использовать только мои Step Definitions
+                    </label>
+                </div>
+
             </div>
             <div class="form-group" style="margin-top: 24px; border-top: 1px solid var(--border); padding-top: 16px;">
                 <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">

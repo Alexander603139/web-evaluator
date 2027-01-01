@@ -8,6 +8,7 @@ import lombok.Data;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Data
@@ -34,6 +35,7 @@ public class JobResponse {
     public static class ReportData {
         private Summary summary;
         private List<Step> steps;
+        private Map<String, Object> artifacts;
     }
 
     @Data

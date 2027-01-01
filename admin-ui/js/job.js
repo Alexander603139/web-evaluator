@@ -98,7 +98,7 @@
         let anyArtifact = false;
         if (data.report && data.report.artifacts && data.report.artifacts.htmlReport) {
             const link = document.getElementById('html-report-link');
-            link.href = '/api/v1/runs/' + jobId + '/report.html';
+            link.href = data.report.artifacts.htmlReport;
             link.style.display = 'inline-block';
             anyArtifact = true;
         } else {
