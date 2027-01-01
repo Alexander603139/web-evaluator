@@ -1,11 +1,40 @@
-markdown
 # Сценарий BDD-AI (`scenario-bdd`, режим `BDD_AI`)
 
-Модуль выполняет Gherkin-сценарий с AI-усилением: парсит Gherkin в AST, разворачивает
+Модуль выполняет Gherkin-сценарий с AI-усилением: парсит Gherkin в AST*, разворачивает
 `Background` и `Scenario Outline + Examples`, разрешает шаги через `bdd-steps.json`
 (legacy BDD), `step_definitions_registry` (кэш AI-планов) или LLM-генерацию
 JSON-плана. Использует общий AI-пайплайн (`ai-pipeline`): RAG, pageSignature,
 VLM-аудит во время прогона (через хук), post-run VLM/LLM-проверки.
+
+\* — AST (Abstract Syntax Tree) — это дерево разобранного Gherkin-документа.
+
+Вместо сырой строки текста храним структуру:
+
+```text
+Feature: Login
+Scenario: Success
+Given user is on login page
+When user clicks login
+```
+
+превращается в объект:
+
+```text
+FeatureAst
+├── name = "Login"
+├── background = []
+├── scenarios = [
+│     ScenarioAst
+│     ├── name = "Success"
+│     ├── outline = false
+│     ├── steps = [
+│     │     StepAst(keyword="Given", text="user is on login page", lineNumber=3),
+│     │     StepAst(keyword="When",  text="user clicks login",      lineNumber=4)
+│     │   ]
+│     └── examples = []
+│   ]
+└── errors = []
+```
 
 Тип задачи: `scenarioType: "BDD_AI"`. Доступен ролям USER и ADMIN.
 
@@ -772,12 +801,14 @@ docker compose logs app 2>&1 | grep -iE "No engine|ERROR|Exception|BDD AI pre-ru
   `BddAiBackend.applyFailureReasons` не работает.
 
 12. История коммитов (Этап 1)
-Подэтап	Коммит
-1.1 + 1.2	feat(bdd-ai): add BDD_AI scenario type and Gherkin AST parser
-1.3	feat(bdd-ai): add step definitions registry
-1.4a	feat(bdd-ai): add BddAiScenarioEngine, BddAiBackend, BddAiSeedRunPolicy and BddAiDuringRunHook
-1.4a fix	fix(bdd-ai): expose BDD hierarchy fields and seed in job response
-1.4b	feat(bdd-ai): hybrid step resolution with AI plan generation and registry cache
+
+| Подэтап | Коммит |
+|---|---|
+| 1.1 + 1.2 | `feat(bdd-ai): add BDD_AI scenario type and Gherkin AST parser` |
+| 1.3 | `feat(bdd-ai): add step definitions registry` |
+| 1.4a | `feat(bdd-ai): add BddAiScenarioEngine, BddAiBackend, BddAiSeedRunPolicy and BddAiDuringRunHook` |
+| 1.4a fix | `fix(bdd-ai): expose BDD hierarchy fields and seed in job response` |
+| 1.4b | `feat(bdd-ai): hybrid step resolution with AI plan generation and registry cache` |
 13. Ссылки
 
 - `PROJECT_STRUCTURE.md` — общая карта проекта.

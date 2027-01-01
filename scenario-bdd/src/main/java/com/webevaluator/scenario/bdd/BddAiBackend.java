@@ -158,10 +158,19 @@ public class BddAiBackend implements AiScenarioBackend {
                 return null;
             }
 
+            ObjectNode filtered = objectMapper.createObjectNode();
+            var it = additional.fields();
+            while (it.hasNext()) {
+                var e = it.next();
+                if (e.getValue().isArray()) filtered.set(e.getKey(), e.getValue());
+            }
+            if (filtered.isEmpty()) return null;
+
             ObjectNode outCfg = origCfg.deepCopy();
-            outCfg.set("additionalExamples", additional);
-            log.info("BDD pre-run: generated additionalExamples for {} outline(s)", additional.size());
+            outCfg.set("additionalExamples", filtered);
+            log.info("BDD pre-run: generated additionalExamples for {} outline(s)", filtered.size());
             return objectMapper.writeValueAsString(outCfg);
+
         } catch (Exception e) {
             log.warn("BDD pre-run failed: {}", e.getMessage());
             return null;
@@ -200,8 +209,11 @@ public class BddAiBackend implements AiScenarioBackend {
 
     private void preProcessGherkin(ScenarioContext context, JsonNode aiOpts) {
         try {
-            JsonNode origCfg = objectMapper.readTree(
-                    context.getScenarioConfig() == null ? "{}" : context.getScenarioConfig());
+            String rawCfg = context.getEffectiveConfig() != null
+                    ? context.getEffectiveConfig()
+                    : context.getScenarioConfig();
+            JsonNode origCfg = objectMapper.readTree(rawCfg == null ? "{}" : rawCfg);
+
             String gherkin = origCfg.path("gherkinText").asText(null);
             if (gherkin == null || gherkin.isBlank()) {
                 gherkin = origCfg.path("stepsText").asText(null);
@@ -248,12 +260,14 @@ public class BddAiBackend implements AiScenarioBackend {
                     List<Map<String, String>> allRows = new ArrayList<>();
                     for (ExamplesAst ex : sc.examples()) allRows.addAll(ex.rows());
 
-                    // Добавляем строки из additionalExamples (pre-run)
+                    // Добавляем строки из additionalExamples (pre-run).
+                    // Фильтруем: только array-значения (LLM может положить "reasoning" внутрь).
                     JsonNode additional = origCfg.path("additionalExamples");
                     if (additional.isObject()) {
                         JsonNode extra = additional.path(sc.name());
                         if (extra.isArray()) {
                             for (JsonNode row : extra) {
+                                if (!row.isObject()) continue;
                                 Map<String, String> rowMap = new java.util.LinkedHashMap<>();
                                 var it = row.fields();
                                 while (it.hasNext()) {
