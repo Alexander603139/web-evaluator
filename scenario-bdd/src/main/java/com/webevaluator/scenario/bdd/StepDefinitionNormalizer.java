@@ -20,10 +20,6 @@ public final class StepDefinitionNormalizer {
     public static String normalize(String phrase) {
         if (phrase == null) return "";
         String s = phrase.trim().toLowerCase();
-        s = PLACEHOLDER.matcher(s).replaceAll("<ph>");
-        s = QUOTED.matcher(s).replaceAll("<str>");
-        s = PARENS.matcher(s).replaceAll("<arg>");
-        s = NUMBER.matcher(s).replaceAll("<num>");
         s = WHITESPACE.matcher(s).replaceAll(" ").trim();
         return s;
     }
