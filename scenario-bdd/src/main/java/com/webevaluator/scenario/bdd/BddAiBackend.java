@@ -403,10 +403,18 @@ public class BddAiBackend implements AiScenarioBackend {
         }
 
         userPrompt.append("""
-                Important: The page is ALREADY opened by the engine before your plan executes.
-                Do NOT generate "navigate" for the target URL unless the step explicitly says to go to a DIFFERENT page.
-                For steps like "user opened page X" / "user is on page X", generate a safe no-op:
-                {"version": 1, "actions": [{"type": "waitForLoadState", "state": "domcontentloaded"}]}
+                IMPORTANT RULES:
+                1. The page is ALREADY opened by the engine before your plan executes.
+                   Do NOT use "navigate" for the target URL.
+                2. For a step like "пользователь открыл главную страницу" / "user is on page X"
+                   (where X matches the target URL), generate ONLY a safe no-op:
+                   {"version": 1, "actions": [{"type": "waitForLoadState", "state": "domcontentloaded"}]}
+                3. For a step like "URL страницы содержит Y" / "URL contains Y",
+                   use: {"type": "expect", "condition": "urlContains", "expected": "Y"}
+                4. For a step like "URL страницы равен Y", use:
+                   {"type": "expect", "condition": "url", "expected": "Y"}
+                5. For "нажимает на кнопку/ссылку «Z»" / "clicks Z" — use "click" with
+                   selector="text=Z" (Playwright text selector) or a real selector from page context.
                 
                 Use only selectors that actually exist in the page context above. Prefer stable selectors:
                 - text=<button or link text>  (for clickable elements with visible text)
@@ -432,7 +440,10 @@ public class BddAiBackend implements AiScenarioBackend {
                 - scroll: {"type":"scroll","dx":0,"dy":400}
                 - waitForLoadState: {"type":"waitForLoadState","state":"networkidle"}
                 - wait: {"type":"wait","ms":500}
-                - expect: {"type":"expect","selector":"...","condition":"visible|text","expected":"..."}
+                - expect (visibility): {"type":"expect","selector":"...","condition":"visible"}
+                - expect (text): {"type":"expect","selector":"...","condition":"text","expected":"..."}
+                - expect (exact URL): {"type":"expect","condition":"url","expected":"https://example.com/path"}
+                - expect (URL contains): {"type":"expect","condition":"urlContains","expected":"/docs"}
                 """);
 
         try {

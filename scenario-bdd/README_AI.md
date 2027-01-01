@@ -38,7 +38,7 @@ FeatureAst
 
 Тип задачи: `scenarioType: "BDD_AI"`. Доступен ролям USER и ADMIN.
 
-## 1. Что уже реализовано (Этап 1: 1.1–1.6)
+## 1. Что уже реализовано (Этап 1: 1.1–1.7)
 
 **1.1. Каркас типа сценария**
 - `ScenarioType.BDD_AI` в `core.domain.ScenarioType`.
@@ -162,9 +162,28 @@ FeatureAst
   проверки URL (URL не участвует).
   LLM на preview **не вызывается**.
 
+**1.7. Иерархия отчёта и финальный скриншот**
+- `ScenarioResult` расширен полем `finalScreenshotUrl`.
+- `AiScenarioPipeline` — копирует `finalScreenshotUrl` из `base` в итоговый `ScenarioResult`.
+- `BddAiDuringRunHook` — новый параметр `captureFinalScreenshot`; при `false` `onBeforeClose`
+  не снимает скриншот (`finalScreenshotBytes`/`finalScreenshotUrl` = null).
+- `BddAiBackend.runBase` — читает `aiOptions.finalScreenshot` (boolean), передаёт в хук;
+  после `executeWithHook` пишет `result.setFinalScreenshotUrl(hook.getFinalScreenshotUrl())`.
+- `JobResponse.Summary` расширен полем `finalScreenshotUrl` (`@JsonInclude(NON_NULL)`).
+- `RunController.SCREENSHOT_FILE` — regex `^(step|audit|final)(_\d+)?_screenshot\.png$`
+  (пропускает `final_screenshot.png` без номера).
+- `admin-ui/job.html` — в блоке «Артефакты» добавлена кнопка
+  `<a id="final-screenshot-link">📷 Финальный скриншот</a>` (скрыта по умолчанию).
+- `admin-ui/js/job.js` — рендер иерархии Feature → Scenario → Step (`renderStepsHierarchy`):
+  если у шагов есть `featureName`/`scenarioName` — группировка; иначе плоский список
+  (MONKEY / MONKEY_AI / BDD legacy). Суффикс `#N` у `Scenario: name` — только если имя
+  Scenario повторяется (Scenario Outline с несколькими Examples). Служебные шаги
+  (`loop_breaker`, `visual_audit` без `featureName`/`scenarioName`) — отдельная группа
+  «Служебные шаги» в конце таблицы. Обработчик клика по кнопке финального скриншота:
+  `GET /api/v1/runs/{jobId}/screenshots/final_screenshot.png` (через `window.wev.api.getScreenshotUrl`).
+
 ## 2. Что НЕ реализовано (следующие этапы)
 
-- **1.7.** Иерархия Feature → Scenario → Step в `admin-ui/js/job.js` + `finalScreenshot` в отчёте. Поля в API уже отдаются — рендер не обновлён.
 - **1.8.** `admin-ui/run-bdd-ai.html` — синхронизация чекбоксов с JSON-конфигом
   и подключение формы к API (`POST /api/v1/runs`).
 - **Этап 2.** AI-генерация Gherkin из свободного текста, кэш «freeText → Gherkin»,
@@ -211,6 +230,14 @@ FeatureAst
 | `scenario-bdd` | `BddAiPreviewService` (новый) | dry-run preview по Gherkin-AST, без LLM |
 | `api` | `BddAiController` (новый) | `POST /api/v1/bdd-ai/preview` |
 | `api` | `BddAiPreviewRequest`, `BddAiPreviewResponse` (новые DTO) | тела запроса/ответа preview |
+| `core` | `ScenarioResult` (правка) | `+finalScreenshotUrl` |
+| `ai-pipeline/service` | `AiScenarioPipeline` (правка 1.7) | копирует `finalScreenshotUrl` из `base` в итоговый `ScenarioResult` |
+| `scenario-bdd` | `BddAiDuringRunHook` (правка 1.7) | `+captureFinalScreenshot`; при `false` `onBeforeClose` не снимает |
+| `scenario-bdd` | `BddAiBackend` (правка 1.7) | `finalScreenshot` из `aiOptions` → хук; `setFinalScreenshotUrl` |
+| `api` | `JobResponse.Summary` (правка 1.7) | `+finalScreenshotUrl` (NON_NULL) |
+| `api` | `RunController` (правка 1.7) | regex `SCREENSHOT_FILE` включает `final(_\d+)?_screenshot\.png` |
+| `admin-ui` | `job.html` (правка 1.7) | `#final-screenshot-link` в блоке «Артефакты» |
+| `admin-ui` | `job.js` (правка 1.7) | `renderStepsHierarchy` (Feature/Scenario/Step) + обработчик final-скриншота |
 
 ### Миграции
 
@@ -295,10 +322,11 @@ last_used_at timestamptz
   `additionalExamples` для `Scenario Outline` (см. 1.5).
 - `aiOptions.enableAiStepGeneration` — включает LLM-генерацию JSON-плана (1.4b).
 - `aiOptions.registryMyOnly` — ограничивает lookup только записью текущего пользователя.
+- `aiOptions.finalScreenshot` — флаг финального скриншота (1.7): передаётся в `BddAiDuringRunHook` как `captureFinalScreenshot`; при `true` — скриншот снимается в `onBeforeClose`, URL пишется в `summary.finalScreenshotUrl`.
 
 Принимаются, но пока no-op / для будущих этапов:
 
-- `generateLivingDocumentation`, `enableSelfHealing`, `maxHealingTier`, `finalScreenshot`, `screenplay` — UI-согласованные поля, читаются/будут читаться на этапах 1.7, 1.8, 3.
+- `generateLivingDocumentation`, `enableSelfHealing`, `maxHealingTier`, `screenplay` — UI-согласованные поля, читаются/будут читаться на этапах 1.8 / 3 / отдельной задаче.
 
 5. Как работает прогон (последовательность)
 
@@ -325,7 +353,9 @@ last_used_at timestamptz
     (AI_GENERATED)` → LLM-план (`enableAiStepGeneration`) → `unresolved`.
     Результат — в `effectiveConfig` (json с `resolvedSteps`, `featureName`).
   - during-run: `BddScenarioEngine.executeWithHook(context, hook)`, если
-    `withHook = true` (то есть `username != null`); хук — `BddAiDuringRunHook`;
+    `withHook = true` (то есть `username != null`); хук — `BddAiDuringRunHook`
+    (с флагом `captureFinalScreenshot` из `aiOptions.finalScreenshot`);
+  - после `executeWithHook` — `result.setFinalScreenshotUrl(hook.getFinalScreenshotUrl())`;
   - возвращает `BaseRun(result, hook.getFinalScreenshotBytes())`.
 - **BddScenarioEngine.executeWithHook:**
   - читает `effectiveConfig` (если задан), парсит в `BddScenarioConfig`;
@@ -343,7 +373,8 @@ last_used_at timestamptz
   - `reproducibleReportPostRun` → `PostRunService.compressToSummary`
     (BDD-специфичный `compressBddSummary`).
   - собирает `ScenarioResult` (`totalSteps`, `errorCount`, `goalAchieved`, `seed`, `steps`,
-    `pageSignature`, `configSource`, `ragReferenceJobIds`, `effectiveConfig`, `aiSummary`).
+    `pageSignature`, `configSource`, `ragReferenceJobIds`, `effectiveConfig`, `aiSummary`,
+    `finalScreenshotUrl` — копируется из `base`).
 - **JobWorker:**
   - сохраняет `ReportService.saveReport(...)`;
   - `job.setSeed(result.getSeed())` — seed сохраняется в `jobs.seed` (важно для seed-перезапуска);
@@ -485,7 +516,9 @@ last_used_at timestamptz
 **`summary`** содержит: `totalSteps`, `errorCount`, `goalAchieved`, `seed`,
 `pageSignature`, `configSource`, `ragReferenceJobIds`, `effectiveConfig`,
 `aiSummary` — BDD-специфичное резюме (при `reproducibleReportPostRun=true`):
-LLM описывает падение на русском с фокусом на Gherkin-строке шага.
+LLM описывает падение на русском с фокусом на Gherkin-строке шага,
+`finalScreenshotUrl` — presigned URL финального скриншота (при
+`aiOptions.finalScreenshot=true`).
 
 При `vlmFailureValidation=true` к `errors` failed-шагов добавляется
 `[VLM] <reason> (гипотеза: UI_CHANGED|WRONG_DATA|REAL_REGRESSION)`.
@@ -493,8 +526,21 @@ LLM описывает падение на русском с фокусом на
 **`report.summary.configSource`** для BDD-AI сейчас `DEFAULT_SAFE` (RAG/Smart-config
 не включены в тестах); `SEED_RUN` — при seed-перезапуске.
 
-Иерархия `Feature` → `Scenario` → `Step` в `job.js` пока не рендерится — поля
-отдаются в API, но UI показывает плоский список. Рендер — этап 1.7.
+**Иерархия `Feature` → `Scenario` → `Step`** в `job.js` — рендерится через
+`renderStepsHierarchy`. Если у шагов есть `featureName` или `scenarioName` —
+группировка: строка `Feature: …` → строка `Scenario: …` → вложенные шаги.
+Для `Scenario Outline` с несколькими `Examples` (когда имя `Scenario`
+повторяется) добавляется суффикс `#N`. Служебные шаги (`loop_breaker`,
+`visual_audit` без `featureName`/`scenarioName`) — отдельная группа
+«Служебные шаги» в конце таблицы. Для сценариев без иерархии
+(MONKEY, MONKEY_AI, BDD legacy) — плоский список как раньше.
+
+**Блок «Артефакты»** (в `job.html`):
+- кнопка «📄 Открыть HTML-отчёт» — показывается, если `report.artifacts.htmlReport`
+  (presigned URL);
+- кнопка «📷 Финальный скриншот» — показывается, если `summary.finalScreenshotUrl`
+  (presigned URL финального скриншота; включён флагом `aiOptions.finalScreenshot`);
+- если ни одного артефакта нет — блок скрыт.
 
 10. Проверки
 
@@ -530,6 +576,8 @@ LLM описывает падение на русском с фокусом на
   шаги → `FOUND` + locator, нераспознанный → `NEEDS_AI`, Outline разворачивается
   по Examples, Background подмешивается в каждый Scenario, синтаксическая ошибка
   → invalid с errors).
+
+(Тесты для 1.7 не добавлялись — иерархия и `finalScreenshotUrl` проверены на VPS вручную; см. раздел 10.2.)
 
 **Примечание:** `StepDefinitionRegistryServiceTest` требует Mockito —
 `scenario-bdd/build.gradle` содержит
@@ -921,6 +969,110 @@ done
 Ожидаем: report.summary.aiSummary — непустая строка на русском,
 с фокусом на Gherkin-строке упавшего шага.
 
+**Проверка 18 — `finalScreenshot=false` (дефолт), поле отсутствует:**
+
+```bash
+JOB_ID=$(curl -s -X POST http://localhost:8080/api/v1/runs \
+  -H "Content-Type: application/json" -H "X-API-Key: $API_KEY" \
+  -d '{"url":"https://bundlewatch.io/","scenarioType":"BDD_AI","scenarioConfig":"{"gherkinText":"Feature: F\n  Scenario: S\n    Given заголовок страницы равен BundleWatch — JavaScript bundle size checks for CI"}'}' \
+  | grep -o '"jobId":"[^"]*"' | cut -d'"' -f4)
+for i in $(seq 1 30); do
+  S=$(curl -s http://localhost:8080/api/v1/runs/$JOB_ID -H "X-API-Key: $API_KEY")
+  ST=$(echo "$S" | grep -o '"status":"[^"]*"' | head -1 | cut -d'"' -f4)
+  case "$ST" in SUCCESS|FAILED|CANCELLED) break;; esac
+  sleep 2
+done
+echo "$S" | python3 -c "
+import json,sys
+d = json.load(sys.stdin)
+fsu = d.get('report',{}).get('summary',{}).get('finalScreenshotUrl')
+print('finalScreenshotUrl =', fsu)
+"
+```
+Ожидаем: finalScreenshotUrl = None (поле отсутствует в JSON).
+
+**Проверка 19 — finalScreenshot=true, URL заполнен:**
+
+```bash
+JOB_ID2=$(curl -s -X POST http://localhost:8080/api/v1/runs \
+  -H "Content-Type: application/json" -H "X-API-Key: $API_KEY" \
+  -d '{"url":"https://bundlewatch.io/","scenarioType":"BDD_AI","scenarioConfig":"{"gherkinText":"Feature: F\n  Scenario: S\n    Given заголовок страницы равен BundleWatch — JavaScript bundle size checks for CI","aiOptions":{"finalScreenshot":true}}'}' \
+  | grep -o '"jobId":"[^"]*"' | cut -d'"' -f4)
+for i in $(seq 1 30); do
+  S=$(curl -s http://localhost:8080/api/v1/runs/$JOB_ID2 -H "X-API-Key: $API_KEY")
+  ST=$(echo "$S" | grep -o '"status":"[^"]*"' | head -1 | cut -d'"' -f4)
+  case "$ST" in SUCCESS|FAILED|CANCELLED) break;; esac
+  sleep 2
+done
+echo "$S" | python3 -c "
+import json,sys
+d = json.load(sys.stdin)
+fsu = d.get('report',{}).get('summary',{}).get('finalScreenshotUrl')
+print('finalScreenshotUrl =', (fsu or '')[:120])
+"
+```
+Ожидаем: presigned URL (начинается с https://, содержит final_screenshot.png).
+
+**Проверка 20 — GET /screenshots/final_screenshot.png:**
+
+```bash
+curl -s http://localhost:8080/api/v1/runs/$JOB_ID2/screenshots/final_screenshot.png \
+  -H "X-API-Key: $API_KEY"
+echo
+```
+Ожидаем: {"url": "https://..."}.
+
+**Проверка 21 — регрессия step_N_screenshot.png:**
+
+```bash
+JOB_ID3=$(curl -s -X POST http://localhost:8080/api/v1/runs \
+  -H "Content-Type: application/json" -H "X-API-Key: $API_KEY" \
+  -d '{"url":"https://bundlewatch.io/","scenarioType":"BDD_AI","scenarioConfig":"{"gherkinText":"Feature: F\n  Scenario: S\n    Given заголовок страницы равен WRONG_TITLE"}'}' \
+  | grep -o '"jobId":"[^"]*"' | cut -d'"' -f4)
+for i in $(seq 1 30); do
+  S=$(curl -s http://localhost:8080/api/v1/runs/$JOB_ID3 -H "X-API-Key: $API_KEY")
+  ST=$(echo "$S" | grep -o '"status":"[^"]*"' | head -1 | cut -d'"' -f4)
+  case "$ST" in SUCCESS|FAILED|CANCELLED) break;; esac
+  sleep 2
+done
+curl -s http://localhost:8080/api/v1/runs/$JOB_ID3/screenshots/step_1_screenshot.png \
+  -H "X-API-Key: $API_KEY"
+echo
+```
+Ожидаем: {"url": "https://..."}.
+
+**Проверка 22 — регрессия MONKEY_AI (плоский список):**
+
+```bash
+JOB_ID4=$(curl -s -X POST http://localhost:8080/api/v1/runs \
+  -H "Content-Type: application/json" -H "X-API-Key: $API_KEY" \
+  -d '{"url":"https://bundlewatch.io/","scenarioType":"MONKEY_AI","scenarioConfig":"{"totalActions":3,"maxDurationSeconds":10}'}' \
+  | grep -o '"jobId":"[^"]*"' | cut -d'"' -f4)
+for i in $(seq 1 30); do
+  S=$(curl -s http://localhost:8080/api/v1/runs/$JOB_ID4 -H "X-API-Key: $API_KEY")
+  ST=$(echo "$S" | grep -o '"status":"[^"]*"' | head -1 | cut -d'"' -f4)
+  case "$ST" in SUCCESS|FAILED|CANCELLED) break;; esac
+  sleep 2
+done
+echo "$S" | python3 -c "
+import json,sys
+d = json.load(sys.stdin)
+steps = d.get('report',{}).get('steps',[])
+has_hier = any(s.get('featureName') or s.get('scenarioName') for s in steps)
+print('has_hierarchy =', has_hier)
+"
+```
+Ожидаем: has_hierarchy = False (плоский список — обратная совместимость).
+
+**Проверка 23 — иерархия в отчёте BDD-AI (браузер, F12 → Elements):**
+
+Открыть `https://www.testuiapp.ru/admin/job.html?id=$JOB_ID2`:
+
+- таблица шагов: строка Feature: F → строка Scenario: S → вложенный шаг;
+- в блоке «Артефакты» — кнопка «📷 Финальный скриншот»; клик открывает presigned URL скриншота;
+- для Outline с несколькими Examples — строки Scenario: T и Scenario: T #1, #2… (только если имя повторяется);
+- для MONKEY_AI ($JOB_ID4) — плоский список без Feature: / Scenario:
+
 11. Известные особенности и ограничения
 
 - Английский Gherkin сейчас даёт `unresolved`, т.к. `bdd-steps.json` содержит
@@ -939,11 +1091,18 @@ done
 - `PostRunService.buildValidationPrompt` выбирает BDD-промпт при
   `StepDescriber.isBdd() == true`; `MonkeyAiBackend.stepDescriber()` возвращает
   `isBdd() = false` (default), поэтому MONKEY_AI-промпты не изменились.
-- Иерархия `Feature` → `Scenario` → `Step` в `job.js` пока не рендерится: поля
-  отдаются в API, но UI показывает плоский список. Рендер — этап 1.7.
-- `finalScreenshot` (`aiOptions.finalScreenshot`) — флаг согласован, но
-  скриншот снимается хуком всегда при `withHook=true` (как в `MONKEY_AI`);
-  связь с флагом — этап 1.7.
+- `finalScreenshot` работает: при `aiOptions.finalScreenshot=true` хук снимает
+  скриншот в `onBeforeClose` (`final_screenshot.png`), URL — в
+  `summary.finalScreenshotUrl`; при `false` — не снимает (поле в JSON отсутствует).
+- Иерархия: `renderStepsHierarchy` группирует Feature → Scenario → Step, только
+  если у шагов есть `featureName`/`scenarioName` (BDD-AI). MONKEY / MONKEY_AI /
+  BDD legacy — плоский список (обратная совместимость). Суффикс #N у
+  Scenario: name — только при повторении имени (Scenario Outline с несколькими
+  Examples). Служебные шаги (loop_breaker, visual_audit без
+  featureName/scenarioName) — отдельная группа «Служебные шаги» в конце.
+- `RunController.SCREENSHOT_FILE` пропускает `final_screenshot.png` без номера
+  (`^(step|audit|final)(_\d+)?_screenshot\.png$`); `step_N_screenshot.png` и
+  `audit_N_screenshot.png` — как раньше.
 - `run-bdd-ai.html` — статическая форма с моками, к API не подключена —
   этап 1.8.
 - `ScenarioRegistry` ищет бин по имени `<scenarioType.name().toLowerCase()>ScenarioEngine`
@@ -982,6 +1141,7 @@ done
 | 1.4b | `feat(bdd-ai): hybrid step resolution with AI plan generation and registry cache` |
 | 1.5 + 1.6 | `feat(bdd-ai): add BDD pre-run, BDD-specific post-run prompts and dry-run preview endpoint` |
 | 1.5 fix | `fix(bdd-ai): read effectiveConfig in preProcessGherkin and filter additionalExamples` |
+| 1.7 | `feat(bdd-ai): add feature/scenario hierarchy in report and finalScreenshot flag` |
 13. Ссылки
 
 - `PROJECT_STRUCTURE.md` — общая карта проекта.

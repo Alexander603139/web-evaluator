@@ -57,17 +57,29 @@ public class BddPlanExecutor {
             case "waitForLoadState" -> pw.waitForLoadState(a.path("state").asText("domcontentloaded"));
             case "wait" -> pw.waitForTimeout(a.path("ms").asInt(500));
             case "expect" -> {
-                String sel = a.path("selector").asText();
                 String cond = a.path("condition").asText("visible");
                 switch (cond) {
                     case "visible" -> {
+                        String sel = a.path("selector").asText();
                         pw.waitForVisible(sel);
                         return new ExecResult("виден", "виден");
                     }
                     case "text" -> {
+                        String sel = a.path("selector").asText();
                         String expected = a.path("expected").asText();
                         String actual = Objects.toString(pw.textContent(sel), "").trim();
                         return new ExecResult(expected, actual);
+                    }
+                    case "url" -> {
+                        String expected = a.path("expected").asText();
+                        String actual = Objects.toString(pw.getCurrentUrl(), "").trim();
+                        return new ExecResult(expected, actual);
+                    }
+                    case "urlContains" -> {
+                        String expected = a.path("expected").asText();
+                        String actual = Objects.toString(pw.getCurrentUrl(), "").trim();
+                        String pass = actual.contains(expected) ? expected : actual;
+                        return new ExecResult(expected, pass);
                     }
                     default -> throw new IllegalStateException("Неизвестное условие expect: " + cond);
                 }
