@@ -207,9 +207,13 @@
             return;
         }
 
+        // Шаги с иерархией (Feature/Scenario) и «служебные» (loop_breaker, visual_audit без featureName/scenarioName)
+        const hierarchySteps = steps.filter(s => s.featureName || s.scenarioName);
+        const otherSteps = steps.filter(s => !s.featureName && !s.scenarioName);
+
         // Группировка: Feature → Scenario (name + index) → Steps
         const featureGroups = new Map();
-        for (const step of steps) {
+        for (const step of hierarchySteps) {
             const fn = step.featureName || '—';
             const sn = step.scenarioName || '—';
             const si = step.scenarioIndex != null ? step.scenarioIndex : 0;
@@ -226,10 +230,23 @@
             featureTr.innerHTML = `<td colspan="4" style="background: var(--bg-alt); font-weight: 600;">Feature: ${window.wev.escapeHtml(featureName)}</td>`;
             tbody.appendChild(featureTr);
 
+            // Считаем, сколько раз встречается имя Scenario в этом Feature.
+            // Если >1 — это Scenario Outline (несколько Examples), добавляем номер.
+            // Иначе (обычные Scenario с уникальными именами) — номер не нужен.
+            const nameCount = new Map();
             for (const sc of scenarioMap.values()) {
+                nameCount.set(sc.name, (nameCount.get(sc.name) || 0) + 1);
+            }
+            const nameOrdinal = new Map();
+
+            for (const sc of scenarioMap.values()) {
+                const total = nameCount.get(sc.name) || 1;
+                const ord = (nameOrdinal.get(sc.name) || 0) + 1;
+                nameOrdinal.set(sc.name, ord);
+
                 const scenarioTr = document.createElement('tr');
-                const indexSuffix = sc.index > 0
-                ? ` <span class="text-muted" style="font-weight: 400;">(Examples #${sc.index})</span>`
+                const indexSuffix = total > 1
+                ? ` <span class="text-muted" style="font-weight: 400;">#${ord}</span>`
                 : '';
                 scenarioTr.innerHTML = `<td colspan="4" style="background: var(--bg-alt); padding-left: 24px; font-style: italic;">Scenario: ${window.wev.escapeHtml(sc.name)}${indexSuffix}</td>`;
                 tbody.appendChild(scenarioTr);
@@ -238,6 +255,14 @@
                     renderStepRow(tbody, step, screenshotsEnabled);
                 }
             }
+        }
+
+        // Служебные шаги (loop_breaker, visual_audit) — без привязки к Feature/Scenario
+        if (otherSteps.length > 0) {
+            const sep = document.createElement('tr');
+            sep.innerHTML = `<td colspan="4" style="background: var(--bg-alt); font-weight: 600; font-style: italic;">Служебные шаги (VLM-аудит / Loop Breaker)</td>`;
+            tbody.appendChild(sep);
+            otherSteps.forEach(step => renderStepRow(tbody, step, screenshotsEnabled));
         }
     }
 
