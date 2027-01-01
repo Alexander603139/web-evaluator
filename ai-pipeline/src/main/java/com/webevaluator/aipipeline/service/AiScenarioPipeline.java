@@ -163,6 +163,7 @@ public class AiScenarioPipeline {
 
         // 6. During-run
         context.setEffectiveConfig(effectiveConfig);
+        context.setPageSignature(pageSignature);
         AiModelConfig duringRunVlm = resolveDuringRunVlm(aiOpts, username);
         AiScenarioBackend.BaseRun baseRun = backend.runBase(context, aiOpts, duringRunVlm, username != null);
         ScenarioResult base = baseRun.result();

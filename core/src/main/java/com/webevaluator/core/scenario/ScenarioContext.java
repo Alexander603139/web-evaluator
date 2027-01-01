@@ -18,4 +18,5 @@ public class ScenarioContext {
     private ArtifactUploader artifactUploader;
     private String username;          // <--- новое (для вызова Embedding/LLM)
     private String effectiveConfig;   // <--- новое (runtime-конфиг от Pre-run, если есть)
+    private String pageSignature;     // <--- новое (для передачи в LLM при генерации планов)
 }

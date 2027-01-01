@@ -237,6 +237,7 @@ public class BddAiBackend implements AiScenarioBackend {
             boolean registryMyOnly = aiOpts.path("registryMyOnly").asBoolean(false);
             String llmModelIdStr = aiOpts.path("llmModelId").asText(null);
             String username = context.getUsername();
+            String pageSignature = context.getPageSignature();
 
             UUID userId = null;
             if (username != null) {
@@ -287,14 +288,14 @@ public class BddAiBackend implements AiScenarioBackend {
                         for (StepAst s : sc.steps()) expanded.add(substitute(s, row));
                         addScenarioSteps(resolved, sc.name(), scenarioIndex++, ast.name(), expanded,
                                 userId, llmConfig, llmModelUuid,
-                                enableAiStepGeneration, registryMyOnly);
+                                enableAiStepGeneration, registryMyOnly, pageSignature);
                     }
                 } else {
                     List<StepAst> all = new ArrayList<>(ast.background());
                     all.addAll(sc.steps());
                     addScenarioSteps(resolved, sc.name(), scenarioIndex++, ast.name(), all,
                             userId, llmConfig, llmModelUuid,
-                            enableAiStepGeneration, registryMyOnly);
+                            enableAiStepGeneration, registryMyOnly, pageSignature);
                 }
             }
 
@@ -312,7 +313,8 @@ public class BddAiBackend implements AiScenarioBackend {
     private void addScenarioSteps(List<ObjectNode> resolved, String scenarioName, int scenarioIndex,
                                   String featureName, List<StepAst> steps,
                                   UUID userId, AiModelConfig llmConfig, UUID llmModelUuid,
-                                  boolean enableAiStepGeneration, boolean registryMyOnly) {
+                                  boolean enableAiStepGeneration, boolean registryMyOnly,
+                                  String pageSignature) {
         for (StepAst step : steps) {
             ObjectNode node = objectMapper.createObjectNode();
             node.put("gherkinLine", step.keyword() + " " + step.text());
@@ -346,7 +348,7 @@ public class BddAiBackend implements AiScenarioBackend {
 
             // 3. AI generation
             if (enableAiStepGeneration && llmConfig != null) {
-                String plan = tryGeneratePlan(step, llmConfig);
+                String plan = tryGeneratePlan(step, llmConfig, pageSignature);
                 if (plan != null) {
                     node.put("action", "plan");
                     node.set("args", objectMapper.valueToTree(Map.of("plan", plan)));
@@ -388,17 +390,34 @@ public class BddAiBackend implements AiScenarioBackend {
         };
     }
 
-    private String tryGeneratePlan(StepAst step, AiModelConfig llmConfig) {
+    private String tryGeneratePlan(StepAst step, AiModelConfig llmConfig, String pageSignature) {
         String systemPrompt = "Ты QA-инженер. Возвращай строго JSON без markdown-обёрток.";
-        String userPrompt = """
-                Generate a Playwright action plan for the following BDD step.
-                Step: %s %s
+
+        StringBuilder userPrompt = new StringBuilder();
+        userPrompt.append("Generate a Playwright action plan for the following BDD step.\n");
+        userPrompt.append("Step: ").append(step.keyword()).append(" ").append(step.text()).append("\n\n");
+
+        if (pageSignature != null && !pageSignature.isBlank()) {
+            userPrompt.append("Current page context (use real selectors and texts from this JSON):\n");
+            userPrompt.append(pageSignature).append("\n\n");
+        }
+
+        userPrompt.append("""
+                Important: The page is ALREADY opened by the engine before your plan executes.
+                Do NOT generate "navigate" for the target URL unless the step explicitly says to go to a DIFFERENT page.
+                For steps like "user opened page X" / "user is on page X", generate a safe no-op:
+                {"version": 1, "actions": [{"type": "waitForLoadState", "state": "domcontentloaded"}]}
+                
+                Use only selectors that actually exist in the page context above. Prefer stable selectors:
+                - text=<button or link text>  (for clickable elements with visible text)
+                - data-testid=... if present in page context
+                - [href="..."] for links
+                - tag like h1, button, input, a
                 
                 Return ONLY raw JSON (no markdown fences):
                 {"version": 1, "actions": [
-                  {"type": "click", "selector": "#login"},
-                  {"type": "type", "selector": "#username", "text": "admin"},
-                  {"type": "expect", "selector": "#welcome", "condition": "visible"}
+                  {"type": "click", "selector": "text=Get Started"},
+                  {"type": "expect", "selector": "h1", "condition": "visible"}
                 ]}
                 
                 Available action types:
@@ -406,6 +425,7 @@ public class BddAiBackend implements AiScenarioBackend {
                 - type: {"type":"type","selector":"...","text":"..."}
                 - pressKey: {"type":"pressKey","selector":"...","key":"Enter"}
                 - pressEnter, goBack, reload: no extra fields
+                - navigate: {"type":"navigate","url":"https://..."}
                 - selectOption: {"type":"selectOption","selector":"...","value":"..."}
                 - check, uncheck: {"type":"check","selector":"..."}
                 - dragAndDrop: {"type":"dragAndDrop","source":"...","target":"..."}
@@ -413,10 +433,10 @@ public class BddAiBackend implements AiScenarioBackend {
                 - waitForLoadState: {"type":"waitForLoadState","state":"networkidle"}
                 - wait: {"type":"wait","ms":500}
                 - expect: {"type":"expect","selector":"...","condition":"visible|text","expected":"..."}
-                """.formatted(step.keyword(), step.text());
+                """);
 
         try {
-            String raw = chatService.chatJson(llmConfig, systemPrompt, userPrompt);
+            String raw = chatService.chatJson(llmConfig, systemPrompt, userPrompt.toString());
             String cleaned = stripFences(raw);
             JsonNode root = objectMapper.readTree(cleaned);
             JsonNode actions = root.path("actions");

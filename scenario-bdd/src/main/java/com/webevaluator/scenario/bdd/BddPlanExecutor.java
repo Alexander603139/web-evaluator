@@ -41,6 +41,7 @@ public class BddPlanExecutor {
         String type = a.path("type").asText("");
         switch (type) {
             case "click" -> pw.click(a.path("selector").asText());
+            case "navigate" -> pw.navigate(a.path("url").asText());
             case "doubleClick" -> pw.doubleClick(a.path("selector").asText());
             case "hover" -> pw.hover(a.path("selector").asText());
             case "type" -> pw.fill(a.path("selector").asText(), a.path("text").asText());
