@@ -69,42 +69,42 @@
                     <input type="file" id="bdd-file" accept=".txt,.json" style="display: none;">
                 </div>
                 <div id="bdd-validation" style="margin-top: 12px;"></div>
-                <div id="bdd-ai-block" class="card mb-4" style="display: none; background: var(--bg-alt);">
-                    <div class="form-group">
-                        <label for="bdd-ai-gherkin">Gherkin-сценарий</label>
-                        <textarea class="textarea" id="bdd-ai-gherkin" rows="12" spellcheck="false"
-                                  placeholder="Feature: Login
+            </div>
+            <div id="bdd-ai-block" class="card mb-4" style="display: none; background: var(--bg-alt);">
+                <div class="form-group">
+                    <label for="bdd-ai-gherkin">Gherkin-сценарий</label>
+                    <textarea class="textarea" id="bdd-ai-gherkin" rows="12" spellcheck="false"
+                              placeholder="Feature: Login
   Scenario: Success
     Given заголовок страницы равен Example
     Then элемент (h1) виден"></textarea>
-                        <div class="hint">
-                            Поддерживаются Feature, Scenario, Scenario Outline + Examples, Background.
-                            Можно загрузить файл .txt, .json или .feature.
-                        </div>
+                    <div class="hint">
+                        Поддерживаются Feature, Scenario, Scenario Outline + Examples, Background.
+                        Можно загрузить файл .txt, .json или .feature.
                     </div>
-                    <div class="flex" style="gap: 8px; flex-wrap: wrap;">
-                        <button type="button" class="btn btn-secondary btn-sm" id="bdd-ai-preview-btn">Предпросмотр
-                            шагов
-                        </button>
-                        <button type="button" class="btn btn-secondary btn-sm" id="bdd-ai-upload-btn">Загрузить файл
-                        </button>
-                        <input type="file" id="bdd-ai-file" accept=".txt,.json,.feature" style="display: none;">
-                        <span class="text-muted text-xs" id="bdd-ai-preview-hint" style="align-self:center;">Dry-run: без вызова LLM</span>
-                    </div>
-                    <div id="bdd-ai-preview-wrap" style="display:none; margin-top: 12px;">
-                        <div id="bdd-ai-preview-summary" style="margin-bottom: 8px;"></div>
-                        <div class="table-wrap">
-                            <table class="table">
-                                <thead>
-                                <tr>
-                                    <th>Шаг</th>
-                                    <th style="width:230px;">Статус маппинга</th>
-                                    <th style="width:180px;">Планируемый локатор</th>
-                                </tr>
-                                </thead>
-                                <tbody id="bdd-ai-preview-body"></tbody>
-                            </table>
-                        </div>
+                </div>
+                <div class="flex" style="gap: 8px; flex-wrap: wrap;">
+                    <button type="button" class="btn btn-secondary btn-sm" id="bdd-ai-preview-btn">Предпросмотр
+                        шагов
+                    </button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="bdd-ai-upload-btn">Загрузить файл
+                    </button>
+                    <input type="file" id="bdd-ai-file" accept=".txt,.json,.feature" style="display: none;">
+                    <span class="text-muted text-xs" id="bdd-ai-preview-hint" style="align-self:center;">Dry-run: без вызова LLM</span>
+                </div>
+                <div id="bdd-ai-preview-wrap" style="display:none; margin-top: 12px;">
+                    <div id="bdd-ai-preview-summary" style="margin-bottom: 8px;"></div>
+                    <div class="table-wrap">
+                        <table class="table">
+                            <thead>
+                            <tr>
+                                <th>Шаг</th>
+                                <th style="width:230px;">Статус маппинга</th>
+                                <th style="width:180px;">Планируемый локатор</th>
+                            </tr>
+                            </thead>
+                            <tbody id="bdd-ai-preview-body"></tbody>
+                        </table>
                     </div>
                 </div>
             </div>
@@ -279,7 +279,8 @@
                 <div class="card mb-4" id="bdd-ai-extra-block" style="background: var(--bg-alt); display: none;">
                     <h2 class="card__title">BDD-AI: дополнительные опции</h2>
                     <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin-bottom: 8px;">
-                        <input type="checkbox" id="ai-bdd-enable-stepgen"> Разрешить AI-генерацию шагов (JSON-план для нераспознанных)
+                        <input type="checkbox" id="ai-bdd-enable-stepgen"> Разрешить AI-генерацию шагов (JSON-план для
+                        нераспознанных)
                     </label>
                     <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin-bottom: 8px;">
                         <input type="checkbox" id="ai-bdd-final-screenshot"> Финальный скриншот

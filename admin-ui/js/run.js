@@ -462,6 +462,48 @@
         bddConfigHints.style.display = isBdd ? 'flex' : 'none';
     }
 
+    // ============ BDD-AI ============
+    const bddAiBlock = document.getElementById('bdd-ai-block');
+    const bddAiGherkin = document.getElementById('bdd-ai-gherkin');
+    const bddAiFile = document.getElementById('bdd-ai-file');
+    const bddAiUploadBtn = document.getElementById('bdd-ai-upload-btn');
+
+    function toggleBddAiBlock() {
+        const isBddAi = scenarioTypeSelect.value === 'BDD_AI';
+        if (bddAiBlock) bddAiBlock.style.display = isBddAi ? 'block' : 'none';
+        if (isBddAi) {
+            monkeyConfigHints.style.display = 'none';
+            bddConfigHints.style.display = 'flex';
+        }
+    }
+
+    if (bddAiUploadBtn && bddAiFile) {
+        bddAiUploadBtn.addEventListener('click', () => bddAiFile.click());
+        bddAiFile.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            e.target.value = '';
+            if (!file) return;
+            const name = file.name.toLowerCase();
+            if (!name.endsWith('.txt') && !name.endsWith('.json') && !name.endsWith('.feature')) {
+                return window.wev.showMessage(msg, 'Поддерживаются только файлы .txt, .json и .feature', 'error');
+            }
+            const reader = new FileReader();
+            reader.onload = () => {
+                let content = reader.result;
+                if (name.endsWith('.json')) {
+                    try {
+                        const parsed = JSON.parse(content);
+                        if (parsed.gherkinText) content = parsed.gherkinText;
+                        else if (parsed.feature) content = parsed.feature;
+                    } catch (err) { /* не JSON — кладём как есть */ }
+                }
+                bddAiGherkin.value = content;
+            };
+            reader.onerror = () => window.wev.showMessage(msg, 'Не удалось прочитать файл', 'error');
+            reader.readAsText(file, 'UTF-8');
+        });
+    }
+
     const bddAiPreviewBtn = document.getElementById('bdd-ai-preview-btn');
     const bddAiPreviewWrap = document.getElementById('bdd-ai-preview-wrap');
     const bddAiPreviewBody = document.getElementById('bdd-ai-preview-body');
