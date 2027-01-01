@@ -7,4 +7,7 @@ public interface StepDescriber {
     String action(ScenarioStep step);
 
     String target(ScenarioStep step);
+
+    /** true — сценарий BDD-AI (использует BDD-специфичные промпты в PostRunService). */
+    default boolean isBdd() { return false; }
 }

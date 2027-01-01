@@ -111,15 +111,30 @@ public class AiScenarioPipeline {
             }
         }
 
-        // 4. LLM Pre-run (веса/blacklist/fuzzValues)
-        EffectiveConfig ec = null;
-        if ((smartPre || fuzzInputs) && llmModelId != null && username != null) {
+        // 4. Pre-run (BDD-specific через backend.preRun, fallback на monkey smartConfigService)
+        String backendPreRunConfig = null;
+        if ((smartPre || fuzzInputs) && username != null) {
             try {
-                AiModelConfig llmCfg = aiModelService.getDecryptedConfig(username, UUID.fromString(llmModelId));
                 List<String> ragExamples = loadRagExamples(ragMatches);
                 List<String> dangerousTexts = extractDangerousTexts(pageSignature);
-                ec = smartConfigService.plan(llmCfg, pageSignature, comment, ragExamples, dangerousTexts,
-                        context.getScenarioConfig(), smartPre, fuzzInputs);
+                backendPreRunConfig = backend.preRun(new AiScenarioBackend.PreRunInput(
+                        context.getScenarioConfig(), aiOpts, pageSignature, comment,
+                        ragExamples, dangerousTexts, username));
+            } catch (Exception e) {
+                log.warn("AI pipeline: backend preRun failed: {}", e.getMessage());
+            }
+        }
+
+        EffectiveConfig ec = null;
+        if (backendPreRunConfig == null
+                && (smartPre || fuzzInputs) && llmModelId != null && username != null) {
+            try {
+                AiModelConfig llmCfg = aiModelService.getDecryptedConfig(
+                        username, UUID.fromString(llmModelId));
+                List<String> ragExamples = loadRagExamples(ragMatches);
+                List<String> dangerousTexts = extractDangerousTexts(pageSignature);
+                ec = smartConfigService.plan(llmCfg, pageSignature, comment, ragExamples,
+                        dangerousTexts, context.getScenarioConfig(), smartPre, fuzzInputs);
             } catch (Exception e) {
                 log.warn("AI pipeline: LLM Pre-run failed: {}", e.getMessage());
             }
@@ -128,17 +143,19 @@ public class AiScenarioPipeline {
         // 5. Собираем effectiveConfig + configSource
         boolean ragFound = !ragMatches.isEmpty();
 
-        if (ec != null) {
+        if (backendPreRunConfig != null) {
+            effectiveConfig = backendPreRunConfig;
+            configSource = seedRun ? "SEED_RUN" : (ragFound ? "AI_WITH_RAG" : "AI_ZERO_SHOT");
+            for (var m : ragMatches) ragReferenceJobIds.add(m.jobId().toString());
+        } else if (ec != null) {
             effectiveConfig = backend.mergeConfig(cfg, aiOpts, ec);
             configSource = seedRun ? "SEED_RUN" : (ragFound ? "AI_WITH_RAG" : "AI_ZERO_SHOT");
             for (var m : ragMatches) ragReferenceJobIds.add(m.jobId().toString());
         } else if (ragFound && !seedRun) {
-            // LLM не сработал, но RAG нашёл — берём конфиг best-match
             effectiveConfig = loadBestMatchConfig(ragMatches.get(0).jobId());
             configSource = "RAG_DIRECT_MATCH";
             ragReferenceJobIds.add(ragMatches.get(0).jobId().toString());
         } else {
-            // В seed-запуске конфиг не подменяется чужим: параметры исходной задачи сохраняются вместе с seed
             configSource = seedRun ? "SEED_RUN" : "DEFAULT_SAFE";
             effectiveConfig = context.getScenarioConfig();
             if (seedRun) for (var m : ragMatches) ragReferenceJobIds.add(m.jobId().toString());

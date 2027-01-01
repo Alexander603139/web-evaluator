@@ -42,11 +42,19 @@ public class BddAiBackend implements AiScenarioBackend {
     private static final String PROMPT_VERSION = "bdd-ai-plan-v1";
 
     private static final StepDescriber DESCRIBER = new StepDescriber() {
-        @Override public String action(ScenarioStep step) {
+        @Override
+        public String action(ScenarioStep step) {
             return step instanceof BddScenarioStep bs ? bs.getAction() : null;
         }
-        @Override public String target(ScenarioStep step) {
+
+        @Override
+        public String target(ScenarioStep step) {
             return step instanceof BddScenarioStep bs ? bs.getGherkinLine() : null;
+        }
+
+        @Override
+        public boolean isBdd() {
+            return true;
         }
     };
 
@@ -59,7 +67,9 @@ public class BddAiBackend implements AiScenarioBackend {
     private final UserRepository userRepository;
 
     @Override
-    public StepDescriber stepDescriber() { return DESCRIBER; }
+    public StepDescriber stepDescriber() {
+        return DESCRIBER;
+    }
 
     @Override
     public BaseRun runBase(ScenarioContext context, JsonNode aiOpts, AiModelConfig duringRunVlm, boolean withHook) {
@@ -93,6 +103,97 @@ public class BddAiBackend implements AiScenarioBackend {
             out.set(r.index(), bs.toBuilder().errors(newErrors).build());
         }
         return out;
+    }
+
+    @Override
+    public String preRun(PreRunInput input) {
+        boolean smartPre = input.aiOpts().path("smartConfigPreRun").asBoolean(false);
+        boolean fuzzInputs = input.aiOpts().path("fuzzInputs").asBoolean(false);
+        if (!smartPre && !fuzzInputs) return null;
+        if (input.username() == null) return null;
+
+        String llmModelIdStr = input.aiOpts().path("llmModelId").asText(null);
+        if (llmModelIdStr == null || llmModelIdStr.isBlank()) return null;
+
+        AiModelConfig llmConfig;
+        try {
+            llmConfig = aiModelService.getDecryptedConfig(
+                    input.username(), UUID.fromString(llmModelIdStr));
+        } catch (Exception e) {
+            log.warn("BDD pre-run: cannot resolve LLM config: {}", e.getMessage());
+            return null;
+        }
+
+        try {
+            JsonNode origCfg = objectMapper.readTree(
+                    input.scenarioConfig() == null ? "{}" : input.scenarioConfig());
+            String gherkin = origCfg.path("gherkinText").asText(null);
+            if (gherkin == null || gherkin.isBlank()) {
+                gherkin = origCfg.path("stepsText").asText(null);
+            }
+            if (gherkin == null || gherkin.isBlank()) return null;
+
+            FeatureAst ast = parser.parseFeature(gherkin);
+            if (ast.scenarios().isEmpty()) return null;
+
+            List<String> outlineNames = new ArrayList<>();
+            for (ScenarioAst sc : ast.scenarios()) {
+                if (sc.outline()) outlineNames.add(sc.name());
+            }
+            if (outlineNames.isEmpty()) {
+                // fuzz/smart pre-run без Outline не имеет смысла
+                return null;
+            }
+
+            String userPrompt = buildPreRunPrompt(gherkin, input.pageSignature(),
+                    input.comment(), smartPre, fuzzInputs, outlineNames);
+
+            String raw = chatService.chatJson(llmConfig,
+                    "Ты QA-инженер. Возвращай строго JSON без markdown-обёрток.", userPrompt);
+            String cleaned = stripFences(raw);
+            JsonNode result = objectMapper.readTree(cleaned);
+
+            JsonNode additional = result.path("additionalExamples");
+            if (!additional.isObject() || additional.isEmpty()) {
+                return null;
+            }
+
+            ObjectNode outCfg = origCfg.deepCopy();
+            outCfg.set("additionalExamples", additional);
+            log.info("BDD pre-run: generated additionalExamples for {} outline(s)", additional.size());
+            return objectMapper.writeValueAsString(outCfg);
+        } catch (Exception e) {
+            log.warn("BDD pre-run failed: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    private String buildPreRunPrompt(String gherkin, String pageSignature, String comment,
+                                     boolean smartPre, boolean fuzzInputs, List<String> outlineNames) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("Analyze the BDD Gherkin scenario and generate additional Examples rows.\n\n");
+        sb.append("Gherkin:\n").append(gherkin).append("\n\n");
+        if (pageSignature != null) {
+            sb.append("Page signature:\n").append(pageSignature).append("\n\n");
+        }
+        if (comment != null) {
+            sb.append("User's goal/comment: ").append(comment).append("\n\n");
+        }
+        sb.append("Outline scenario names: ").append(outlineNames).append("\n\n");
+        if (smartPre) {
+            sb.append("Propose additional Examples rows that make sense: edge cases, common user mistakes, ");
+            sb.append("typical variations of input values.\n");
+        }
+        if (fuzzInputs) {
+            sb.append("Also generate malicious and edge-case values for placeholder columns: ");
+            sb.append("SQL injection (' OR 1=1 --), XSS (<script>alert(1)</script>), emoji, ");
+            sb.append("very long strings (>500 chars), empty string, unicode, RTL text.\n");
+        }
+        sb.append("\nReturn ONLY raw JSON:\n");
+        sb.append("{\"additionalExamples\": {\"<outline scenario name>\": [{\"<col>\": \"<val>\"}, ...]}, ");
+        sb.append("\"reasoning\": \"...\"}\n");
+        sb.append("If no additional rows needed, return {\"additionalExamples\": {}}.\n");
+        return sb.toString();
     }
 
     // ------------------------------------------------------------------ pre-run
@@ -144,14 +245,32 @@ public class BddAiBackend implements AiScenarioBackend {
             int scenarioIndex = 0;
             for (ScenarioAst sc : ast.scenarios()) {
                 if (sc.outline() && !sc.examples().isEmpty()) {
-                    for (ExamplesAst ex : sc.examples()) {
-                        for (Map<String, String> row : ex.rows()) {
-                            List<StepAst> expanded = new ArrayList<>(ast.background());
-                            for (StepAst s : sc.steps()) expanded.add(substitute(s, row));
-                            addScenarioSteps(resolved, sc.name(), scenarioIndex++, ast.name(), expanded,
-                                    userId, llmConfig, llmModelUuid,
-                                    enableAiStepGeneration, registryMyOnly);
+                    List<Map<String, String>> allRows = new ArrayList<>();
+                    for (ExamplesAst ex : sc.examples()) allRows.addAll(ex.rows());
+
+                    // Добавляем строки из additionalExamples (pre-run)
+                    JsonNode additional = origCfg.path("additionalExamples");
+                    if (additional.isObject()) {
+                        JsonNode extra = additional.path(sc.name());
+                        if (extra.isArray()) {
+                            for (JsonNode row : extra) {
+                                Map<String, String> rowMap = new java.util.LinkedHashMap<>();
+                                var it = row.fields();
+                                while (it.hasNext()) {
+                                    var e = it.next();
+                                    rowMap.put(e.getKey(), e.getValue().asText());
+                                }
+                                allRows.add(rowMap);
+                            }
                         }
+                    }
+
+                    for (Map<String, String> row : allRows) {
+                        List<StepAst> expanded = new ArrayList<>(ast.background());
+                        for (StepAst s : sc.steps()) expanded.add(substitute(s, row));
+                        addScenarioSteps(resolved, sc.name(), scenarioIndex++, ast.name(), expanded,
+                                userId, llmConfig, llmModelUuid,
+                                enableAiStepGeneration, registryMyOnly);
                     }
                 } else {
                     List<StepAst> all = new ArrayList<>(ast.background());
@@ -257,14 +376,14 @@ public class BddAiBackend implements AiScenarioBackend {
         String userPrompt = """
                 Generate a Playwright action plan for the following BDD step.
                 Step: %s %s
-
+                
                 Return ONLY raw JSON (no markdown fences):
                 {"version": 1, "actions": [
                   {"type": "click", "selector": "#login"},
                   {"type": "type", "selector": "#username", "text": "admin"},
                   {"type": "expect", "selector": "#welcome", "condition": "visible"}
                 ]}
-
+                
                 Available action types:
                 - click, doubleClick, hover: {"type":"...","selector":"..."}
                 - type: {"type":"type","selector":"...","text":"..."}

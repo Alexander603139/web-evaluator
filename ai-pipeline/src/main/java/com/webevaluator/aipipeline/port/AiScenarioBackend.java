@@ -28,4 +28,20 @@ public interface AiScenarioBackend {
 
     /** Дописать VLM-причины в шаги. Шаги, которые сценарий не умеет менять, возвращаются без изменений. */
     List<ScenarioStep> applyFailureReasons(List<ScenarioStep> steps, List<PostRunService.StepFailureReason> reasons);
+
+    record PreRunInput(
+            String scenarioConfig,
+            JsonNode aiOpts,
+            String pageSignature,
+            String comment,
+            List<String> ragExamples,
+            List<String> dangerousTexts,
+            String username
+    ) {}
+
+    /**
+     * Сценарно-специфичный pre-run (до запуска). Возвращает обновлённый scenarioConfig
+     * или null — тогда pipeline идёт старым путём (SmartConfigService.plan для MONKEY_AI).
+     */
+    default String preRun(PreRunInput input) { return null; }
 }

@@ -47,10 +47,15 @@ public class PostRunService {
                 String prompt = buildValidationPrompt(step, describer);
                 String raw = chatService.chatVisionJson(vlmConfig, prompt, png);
                 JsonNode resp = objectMapper.readTree(stripFences(raw));
-                String reason = resp.path("reason").asText("");
-                if (reason.isBlank()) continue;
 
-                out.add(new StepFailureReason(i, reason));
+                String reason = resp.path("reason").asText("");
+                String hypothesis = resp.path("hypothesis").asText("");
+                if (reason.isBlank()) continue;
+                String fullReason = hypothesis.isBlank()
+                        ? reason
+                        : reason + " (гипотеза: " + hypothesis + ")";
+                out.add(new StepFailureReason(i, fullReason));
+
                 log.info("Post-run VLM validation step {}: {}", step.getStepNumber(), reason);
             } catch (Exception e) {
                 log.warn("Post-run VLM validation failed at step {}: {}", step.getStepNumber(), e.getMessage());
@@ -85,6 +90,9 @@ public class PostRunService {
     /** Сжать шаги в человекочитаемый отчёт (2-3 предложения на русском). */
     public String compressToSummary(AiModelConfig llmConfig, List<ScenarioStep> steps,
                                     String comment, String configSource, StepDescriber describer) {
+        if (describer.isBdd()) {
+            return compressBddSummary(llmConfig, steps, comment, configSource, describer);
+        }
         StringBuilder sb = new StringBuilder();
         sb.append("User's comment/goal: ").append(comment == null ? "—" : comment).append("\n");
         sb.append("Config source: ").append(configSource == null ? "—" : configSource).append("\n\n");
@@ -125,6 +133,38 @@ public class PostRunService {
         }
     }
 
+    private String compressBddSummary(AiModelConfig llmConfig, List<ScenarioStep> steps,
+                                      String comment, String configSource, StepDescriber describer) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("User's comment/goal: ").append(comment == null ? "—" : comment).append("\n");
+        sb.append("Config source: ").append(configSource == null ? "—" : configSource).append("\n\n");
+        sb.append("BDD scenario steps:\n");
+        for (ScenarioStep s : steps) {
+            sb.append(formatStep(s, describer)).append("\n");
+        }
+
+        String prompt = """
+                You are a QA engineer analyzing a BDD test run.
+                Identify the minimal failing step (if any) and explain the failure in Russian.
+                Focus on the step's Gherkin line and what went wrong.
+                Write 1-3 sentences.
+                Return ONLY raw JSON (no markdown fences):
+                {"summary": "<short Russian text>"}
+
+                %s
+                """.formatted(sb.toString());
+        try {
+            String raw = chatService.chatJson(llmConfig, "Ты QA-инженер. Отвечай строго JSON.", prompt);
+            JsonNode resp = objectMapper.readTree(stripFences(raw));
+            String summary = resp.path("summary").asText("");
+            log.info("Post-run BDD LLM summary: {}", summary);
+            return summary.isBlank() ? null : summary;
+        } catch (Exception e) {
+            log.warn("Post-run BDD LLM summary failed: {}", e.getMessage());
+            return null;
+        }
+    }
+
     private String formatStep(ScenarioStep s, StepDescriber describer) {
         StringBuilder sb = new StringBuilder();
         sb.append(" - [").append(s.getStepNumber()).append("] ");
@@ -148,6 +188,26 @@ public class PostRunService {
         String target = describer.target(step);
         if (action == null) action = "?";
         if (target == null) target = "—";
+        String errors = step.getErrors() != null ? String.join("; ", step.getErrors()) : "—";
+
+        if (describer.isBdd()) {
+            return """
+                    You are a UI testing expert. Below is a screenshot taken when a BDD test step FAILED.
+                    BDD step: %s
+                    Target (Gherkin line): %s
+                    Errors: %s
+
+                    Explain in 1-2 sentences in Russian what visual problem you see in the screenshot.
+                    Also classify the failure cause into exactly one of:
+                      - "UI_CHANGED" — element renamed/moved/removed, layout changed
+                      - "WRONG_DATA" — invalid input data or wrong expected value
+                      - "REAL_REGRESSION" — a real functional bug
+
+                    Return ONLY raw JSON (no markdown fences):
+                    {"reason": "...", "hypothesis": "UI_CHANGED|WRONG_DATA|REAL_REGRESSION"}
+                    """.formatted(action, target, errors);
+        }
+
         return """
                 You are a UI testing expert. Below is a screenshot of a web page taken at the moment a test step FAILED.
                 Step action: %s
@@ -157,10 +217,7 @@ public class PostRunService {
                 If no visible problem, write "Визуальных проблем не обнаружено".
                 Return ONLY raw JSON (no markdown fences):
                 {"reason": "..."}
-                """.formatted(
-                action,
-                target,
-                step.getErrors() != null ? String.join("; ", step.getErrors()) : "—");
+                """.formatted(action, target, errors);
     }
 
     private byte[] download(String url) {
