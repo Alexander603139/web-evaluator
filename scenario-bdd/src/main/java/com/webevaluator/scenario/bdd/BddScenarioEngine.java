@@ -156,9 +156,12 @@ public class BddScenarioEngine implements ScenarioEngine {
         String featureName = rs.getFeatureName() != null ? rs.getFeatureName() : defaultFeatureName;
 
         if ("unresolved".equals(rs.getAction())) {
+            String reason = isBddAi(context)
+                    ? "Шаг не распознан. Добавьте команду в bdd-steps.json или включите AI-генерацию шагов (enableAiStepGeneration)."
+                    : "Шаг не распознан. Проверьте команду в bdd-steps.json.";
             return BddScenarioStep.builder()
                     .stepNumber(n).gherkinLine(gherkinLine).action("unresolved").args(rs.getArgs())
-                    .timestamp(now).status("failed").errors(List.of("Команда не распознана"))
+                    .timestamp(now).status("failed").errors(List.of(reason))
                     .featureName(featureName).scenarioName(rs.getScenarioName())
                     .scenarioIndex(rs.getScenarioIndex())
                     .build();
@@ -208,6 +211,18 @@ public class BddScenarioEngine implements ScenarioEngine {
                 .featureName(featureName).scenarioName(rs.getScenarioName())
                 .scenarioIndex(rs.getScenarioIndex())
                 .build();
+    }
+
+    private boolean isBddAi(ScenarioContext context) {
+        String cfg = context.getEffectiveConfig() != null
+                ? context.getEffectiveConfig()
+                : context.getScenarioConfig();
+        if (cfg == null || cfg.isBlank()) return false;
+        try {
+            return objectMapper.readTree(cfg).has("aiOptions");
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private static void throttle(int ms) {

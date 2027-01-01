@@ -404,11 +404,16 @@ public class BddAiBackend implements AiScenarioBackend {
 
         userPrompt.append("""
                 IMPORTANT RULES:
-                1. The page is ALREADY opened by the engine before your plan executes.
-                   Do NOT use "navigate" for the target URL.
-                2. For a step like "пользователь открыл главную страницу" / "user is on page X"
-                   (where X matches the target URL), generate ONLY a safe no-op:
-                   {"version": 1, "actions": [{"type": "waitForLoadState", "state": "domcontentloaded"}]}
+                1. Each Scenario / Examples row is INDEPENDENT — after the previous row the page
+                   may be at any URL. The target URL is opened by the engine only once before the
+                   FIRST Scenario. Do not assume you are on the target URL.
+                2. For a step like "пользователь открыл главную страницу \\"https://example.com\\""
+                   / "user is on page X" — generate a "navigate" to that URL:
+                   {"version": 1, "actions": [{"type": "navigate", "url": "https://example.com"}]}
+                3. For a step like "URL страницы содержит Y" / "URL contains Y" — use
+                   {"type": "expect", "condition": "urlContains", "expected": "Y"}
+                4. For a step like "URL страницы равен Y" — use
+                   {"type": "expect", "condition": "url", "expected": "Y"}
                 3. For a step like "URL страницы содержит Y" / "URL contains Y",
                    use: {"type": "expect", "condition": "urlContains", "expected": "Y"}
                 4. For a step like "URL страницы равен Y", use:
