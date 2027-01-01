@@ -56,6 +56,17 @@
         }
     });
 
+    document.getElementById('final-screenshot-link').addEventListener('click', async (e) => {
+        e.preventDefault();
+        try {
+            const res = await window.wev.api.getScreenshotUrl(jobId, 'final_screenshot.png');
+            window.open(res.url, '_blank');
+        } catch (err) {
+            if (err.status === 401) return;
+            window.wev.showMessage(msg, err.message || 'Не удалось получить финальный скриншот', 'error');
+        }
+    });
+
     function renderJob(data) {
         content.style.display = 'block';
         window.wev.hideMessage(msg);
@@ -83,14 +94,23 @@
             }
         }
 
-        // 2.1. Артефакты (ссылка на HTML-отчёт)
+        // 2.1. Артефакты (ссылка на HTML-отчёт + финальный скриншот)
+        let anyArtifact = false;
         if (data.report && data.report.artifacts && data.report.artifacts.htmlReport) {
             const link = document.getElementById('html-report-link');
             link.href = '/api/v1/runs/' + jobId + '/report.html';
-            document.getElementById('artifacts-block').style.display = 'block';
+            link.style.display = 'inline-block';
+            anyArtifact = true;
         } else {
-            document.getElementById('artifacts-block').style.display = 'none';
+            document.getElementById('html-report-link').style.display = 'none';
         }
+        if (data.report && data.report.summary && data.report.summary.finalScreenshotUrl) {
+            document.getElementById('final-screenshot-link').style.display = 'inline-block';
+            anyArtifact = true;
+        } else {
+            document.getElementById('final-screenshot-link').style.display = 'none';
+        }
+        document.getElementById('artifacts-block').style.display = anyArtifact ? 'block' : 'none';
 
         // 3. Сводка
         if (data.report && data.report.summary) {
@@ -107,61 +127,7 @@
         const screenshotsEnabled = isScreenshotsEnabled(data.requestParams);
 
         if (data.report && data.report.steps && data.report.steps.length > 0) {
-            data.report.steps.forEach(step => {
-                const tr = document.createElement('tr');
-
-                let actionText = step.action || '';
-                if (step.target) actionText += ' → ' + step.target;
-                if (step.gherkinLine) actionText = step.gherkinLine;
-                if (!actionText && step.errors && step.errors.length > 0) actionText = 'Ошибка';
-
-                let actionBadge = '';
-                if (step.action === 'visual_audit') {
-                    if (step.status === 'failed') {
-                        actionBadge = ' <span class="badge" style="background: rgba(139,92,246,0.15); color: #8B5CF6; border-color: rgba(139,92,246,0.3);">VLM / UI-баг</span>';
-                    } else if (step.status === 'passed') {
-                        actionBadge = ' <span class="badge" style="background: rgba(62,207,142,0.15); color: #3ECF8E; border-color: rgba(62,207,142,0.3);">VLM OK</span>';
-                    } else {
-                        actionBadge = ' <span class="badge">VLM skipped</span>';
-                    }
-                } else if (step.action === 'loop_breaker') {
-                    actionBadge = ' <span class="badge" style="background: rgba(245,158,11,0.15); color: #F59E0B; border-color: rgba(245,158,11,0.3);">Loop Breaker</span>';
-                }
-
-                let expectedHtml = '';
-                const expectedParts = [];
-                if (step.expected != null) expectedParts.push('ожидалось: ' + window.wev.escapeHtml(step.expected));
-                if (step.actual != null) expectedParts.push('получено: ' + window.wev.escapeHtml(step.actual));
-                if (expectedParts.length > 0) {
-                    expectedHtml = '<div class="text-muted text-xs mono" style="margin-top: 2px;">' +
-                    expectedParts.join(' · ') + '</div>';
-                }
-
-                let inputValueHtml = '';
-                if (step.inputValue) {
-                    inputValueHtml = '<div class="text-muted text-xs mono" style="margin-top: 2px;">input: ' +
-                    window.wev.escapeHtml(step.inputValue) + '</div>';
-                }
-
-                let errorsHtml = '';
-                if (step.errors && step.errors.length > 0) {
-                    errorsHtml = '<div class="step-errors">' +
-                    step.errors.map(e => window.wev.escapeHtml(e)).join('<br>') +
-                    '</div>';
-                }
-                if (screenshotsEnabled && step.screenshotFile) {
-                    errorsHtml += '<div style="margin-top: 4px;"><a href="#" class="screenshot-link" data-file="' +
-                    window.wev.escapeHtml(step.screenshotFile) + '">📷 Скачать скриншот</a></div>';
-                }
-
-                tr.innerHTML = `
-          <td class="mono">${step.stepNumber}</td>
-          <td><div>${window.wev.escapeHtml(actionText)}${actionBadge}</div>${expectedHtml}${inputValueHtml}${errorsHtml}</td>
-          <td><span class="badge ${statusClass(step.status)}">${step.status}</span></td>
-          <td class="text-muted text-sm">${new Date(step.timestamp).toLocaleTimeString('ru-RU')}</td>
-        `;
-                tbody.appendChild(tr);
-            });
+            renderStepsHierarchy(tbody, data.report.steps, screenshotsEnabled);
         } else {
             tbody.innerHTML = '<tr><td colspan="4" class="text-muted">Нет данных о шагах</td></tr>';
         }
@@ -231,6 +197,104 @@
             if (err.status === 401) return;
             window.wev.showMessage(msg, err.message || 'Не удалось загрузить данные задачи', 'error');
         }
+    }
+
+    function renderStepsHierarchy(tbody, steps, screenshotsEnabled) {
+        const hasHierarchy = steps.some(s => s.featureName || s.scenarioName);
+
+        if (!hasHierarchy) {
+            steps.forEach(step => renderStepRow(tbody, step, screenshotsEnabled));
+            return;
+        }
+
+        // Группировка: Feature → Scenario (name + index) → Steps
+        const featureGroups = new Map();
+        for (const step of steps) {
+            const fn = step.featureName || '—';
+            const sn = step.scenarioName || '—';
+            const si = step.scenarioIndex != null ? step.scenarioIndex : 0;
+            if (!featureGroups.has(fn)) featureGroups.set(fn, new Map());
+            const scenarioKey = sn + '::' + si;
+            if (!featureGroups.get(fn).has(scenarioKey)) {
+                featureGroups.get(fn).set(scenarioKey, { name: sn, index: si, steps: [] });
+            }
+            featureGroups.get(fn).get(scenarioKey).steps.push(step);
+        }
+
+        for (const [featureName, scenarioMap] of featureGroups) {
+            const featureTr = document.createElement('tr');
+            featureTr.innerHTML = `<td colspan="4" style="background: var(--bg-alt); font-weight: 600;">Feature: ${window.wev.escapeHtml(featureName)}</td>`;
+            tbody.appendChild(featureTr);
+
+            for (const sc of scenarioMap.values()) {
+                const scenarioTr = document.createElement('tr');
+                const indexSuffix = sc.index > 0
+                ? ` <span class="text-muted" style="font-weight: 400;">(Examples #${sc.index})</span>`
+                : '';
+                scenarioTr.innerHTML = `<td colspan="4" style="background: var(--bg-alt); padding-left: 24px; font-style: italic;">Scenario: ${window.wev.escapeHtml(sc.name)}${indexSuffix}</td>`;
+                tbody.appendChild(scenarioTr);
+
+                for (const step of sc.steps) {
+                    renderStepRow(tbody, step, screenshotsEnabled);
+                }
+            }
+        }
+    }
+
+    function renderStepRow(tbody, step, screenshotsEnabled) {
+        const tr = document.createElement('tr');
+
+        let actionText = step.action || '';
+        if (step.target) actionText += ' → ' + step.target;
+        if (step.gherkinLine) actionText = step.gherkinLine;
+        if (!actionText && step.errors && step.errors.length > 0) actionText = 'Ошибка';
+
+        let actionBadge = '';
+        if (step.action === 'visual_audit') {
+            if (step.status === 'failed') {
+                actionBadge = ' <span class="badge" style="background: rgba(139,92,246,0.15); color: #8B5CF6; border-color: rgba(139,92,246,0.3);">VLM / UI-баг</span>';
+            } else if (step.status === 'passed') {
+                actionBadge = ' <span class="badge" style="background: rgba(62,207,142,0.15); color: #3ECF8E; border-color: rgba(62,207,142,0.3);">VLM OK</span>';
+            } else {
+                actionBadge = ' <span class="badge">VLM skipped</span>';
+            }
+        } else if (step.action === 'loop_breaker') {
+            actionBadge = ' <span class="badge" style="background: rgba(245,158,11,0.15); color: #F59E0B; border-color: rgba(245,158,11,0.3);">Loop Breaker</span>';
+        }
+
+        let expectedHtml = '';
+        const expectedParts = [];
+        if (step.expected != null) expectedParts.push('ожидалось: ' + window.wev.escapeHtml(step.expected));
+        if (step.actual != null) expectedParts.push('получено: ' + window.wev.escapeHtml(step.actual));
+        if (expectedParts.length > 0) {
+            expectedHtml = '<div class="text-muted text-xs mono" style="margin-top: 2px;">' +
+            expectedParts.join(' · ') + '</div>';
+        }
+
+        let inputValueHtml = '';
+        if (step.inputValue) {
+            inputValueHtml = '<div class="text-muted text-xs mono" style="margin-top: 2px;">input: ' +
+            window.wev.escapeHtml(step.inputValue) + '</div>';
+        }
+
+        let errorsHtml = '';
+        if (step.errors && step.errors.length > 0) {
+            errorsHtml = '<div class="step-errors">' +
+            step.errors.map(e => window.wev.escapeHtml(e)).join('<br>') +
+            '</div>';
+        }
+        if (screenshotsEnabled && step.screenshotFile) {
+            errorsHtml += '<div style="margin-top: 4px;"><a href="#" class="screenshot-link" data-file="' +
+            window.wev.escapeHtml(step.screenshotFile) + '">📷 Скачать скриншот</a></div>';
+        }
+
+        tr.innerHTML = `
+          <td class="mono">${step.stepNumber}</td>
+          <td><div>${window.wev.escapeHtml(actionText)}${actionBadge}</div>${expectedHtml}${inputValueHtml}${errorsHtml}</td>
+          <td><span class="badge ${statusClass(step.status)}">${step.status}</span></td>
+          <td class="text-muted text-sm">${new Date(step.timestamp).toLocaleTimeString('ru-RU')}</td>
+        `;
+        tbody.appendChild(tr);
     }
 
     loadData();

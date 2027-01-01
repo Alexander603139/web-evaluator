@@ -38,7 +38,7 @@ FeatureAst
 
 Тип задачи: `scenarioType: "BDD_AI"`. Доступен ролям USER и ADMIN.
 
-## 1. Что уже реализовано (Этап 1: 1.1–1.4b)
+## 1. Что уже реализовано (Этап 1: 1.1–1.6)
 
 **1.1. Каркас типа сценария**
 - `ScenarioType.BDD_AI` в `core.domain.ScenarioType`.
@@ -123,21 +123,48 @@ FeatureAst
   `text`). Формат плана: `{"version": 1, "actions": [...]}`.
 - `BddScenarioEngine.perform` обрабатывает `action = "plan"` через `BddPlanExecutor`.
 
+**1.5. BDD pre-run и BDD-специфичные post-run промпты**
+- `AiScenarioBackend` расширен методом `preRun(PreRunInput)` (default → null) и
+  record `PreRunInput(scenarioConfig, aiOpts, pageSignature, comment,
+  ragExamples, dangerousTexts, username)`.
+- `StepDescriber` расширен методом `isBdd()` (default → false; у BDD-AI → true).
+- `AiScenarioPipeline`: перед `SmartConfigService.plan` (monkey-версия) вызывает
+  `backend.preRun(...)`; если вернул непустую строку — она идёт в
+  `effectiveConfig` (configSource `AI_WITH_RAG` / `AI_ZERO_SHOT`, при seed —
+  `SEED_RUN`).
+- `BddAiBackend.preRun` (при `smartConfigPreRun || fuzzInputs` и валидной
+  `llmModelId`): LLM по Gherkin + pageSignature + comment + outline-именам
+  генерирует `additionalExamples` для `Scenario Outline` (edge-cases, SQL-инъекции,
+  XSS, emoji, длинные строки, unicode, RTL). Результат — `additionalExamples`
+  в `effectiveConfig`; `reasoning` фильтруется (только array-значения).
+- `BddAiBackend.preProcessGherkin` читает `context.getEffectiveConfig()` (не
+  `scenarioConfig`) — поэтому `additionalExamples` из pre-run попадают в
+  разворачивание `Scenario Outline`.
+- `PostRunService.buildValidationPrompt`: при `describer.isBdd() == true` —
+  BDD-промпт с классификацией гипотезы (`UI_CHANGED | WRONG_DATA |
+  REAL_REGRESSION`); ответ `{reason, hypothesis}` → в `errors` шага как
+  `[VLM] <reason> (гипотеза: <hypothesis>)`.
+- `PostRunService.compressToSummary`: при `isBdd() == true` →
+  `compressBddSummary` — отдельный промпт, фокус на Gherkin-строке шага
+  (не на «случайном monkey-логе»).
+- `BddAiBackend.preRun` — no-op (вернёт `null`), если в Gherkin нет ни одного
+  `Scenario Outline` (fuzz/smart pre-run без Outline смысла не имеют).
+
+**1.6. Dry-run preview (`POST /api/v1/bdd-ai/preview`)**
+- `BddAiPreviewService`: `preview(gherkinText)` → `{valid, errors, steps[]}`;
+  шаги — из Gherkin-AST (разворачивает Background / Scenario Outline + Examples);
+  для каждого шага — `mappingStatus`:
+  - `FOUND` — распознан legacy `bdd-steps.json`; `action` + `plannedLocator`
+    (если в args есть `selector`/`target`);
+  - `NEEDS_AI` — не распознан; `plannedLocator: "будет сгенерирован"`.
+- `BddAiController`: `POST /api/v1/bdd-ai/preview` (`BddAiPreviewRequest` →
+  `BddAiPreviewResponse`). Эндпоинт без создания `Job`, без `SecurityPolicy`
+  проверки URL (URL не участвует).
+  LLM на preview **не вызывается**.
+
 ## 2. Что НЕ реализовано (следующие этапы)
 
-- **1.5.** BDD-специфичный pre-run порт (`smartConfigPreRun` для Gherkin,
-  `fuzzInputs` для `Examples`/placeholder'ов). Сейчас `smartConfigPreRun`/
-  `fuzzInputs` в `aiOptions` приведут к вызову `SmartConfigService.plan` (monkey-версия),
-  результат игнорируется — `BddAiBackend.mergeConfig` возвращает `origCfg`.
-- **1.5.** BDD-промпты в `PostRunService`: гипотеза причины (UI-изменение /
-  неверные данные / реальный регресс), BDD-специфичный `aiSummary`,
-  `vlmGoalCheck` с BDD-контекстом. Сейчас `vlmFailureValidation`,
-  `reproducibleReportPostRun`, `vlmGoalCheck` вызывают общие промпты MONKEY_AI
-  через `StepDescriber` — работает, но без BDD-лексики.
-- **1.6.** `POST /api/v1/bdd-ai/preview` — dry-run без LLM. Не реализован.
-- **1.7.** Иерархия Feature → Scenario → Step в `admin-ui/js/job.js`
-  (`groupBy featureName` + `groupBy scenarioName` + вложенные шаги) +
-  `finalScreenshot` в отчёте. Поля в API уже отдаются — рендер не обновлён.
+- **1.7.** Иерархия Feature → Scenario → Step в `admin-ui/js/job.js` + `finalScreenshot` в отчёте. Поля в API уже отдаются — рендер не обновлён.
 - **1.8.** `admin-ui/run-bdd-ai.html` — синхронизация чекбоксов с JSON-конфигом
   и подключение формы к API (`POST /api/v1/runs`).
 - **Этап 2.** AI-генерация Gherkin из свободного текста, кэш «freeText → Gherkin»,
@@ -176,6 +203,14 @@ FeatureAst
 | `api` | `JobResponse.Step` (расширен) | `+featureName`, `+scenarioName`, `+scenarioIndex` |
 | `api` | `RunController.getRun` (правка) | `+seed(job.getSeed())` в `JobResponse.builder()` |
 | `ai-pipeline/port` | `AiScenarioBackend`, `StepDescriber`, `RagSearchPort`, `JobDataPort` | без изменений |
+| `ai-pipeline/port` | `AiScenarioBackend.PreRunInput` + `default preRun(...)` | сценарно-специфичный pre-run |
+| `ai-pipeline/port` | `StepDescriber.isBdd()` (default `false`) | флаг BDD-режима для промптов |
+| `ai-pipeline/service` | `AiScenarioPipeline` (правка) | вызов `backend.preRun` до `SmartConfigService.plan`; приоритет `backendPreRunConfig` в выборе `effectiveConfig` |
+| `ai-pipeline/service` | `PostRunService` (правка) | BDD-промпт с гипотезой в `buildValidationPrompt`; `compressBddSummary` в `compressToSummary`; `validateFailedSteps` добавляет `(гипотеза: …)` |
+| `scenario-bdd` | `BddAiBackend` (правка) | `preRun` (LLM → `additionalExamples`), `buildPreRunPrompt`, `preProcessGherkin` читает `effectiveConfig`, фильтр `reasoning` |
+| `scenario-bdd` | `BddAiPreviewService` (новый) | dry-run preview по Gherkin-AST, без LLM |
+| `api` | `BddAiController` (новый) | `POST /api/v1/bdd-ai/preview` |
+| `api` | `BddAiPreviewRequest`, `BddAiPreviewResponse` (новые DTO) | тела запроса/ответа preview |
 
 ### Миграции
 
@@ -234,6 +269,13 @@ last_used_at timestamptz
     "registryMyOnly": false,
     "screenplay": false,
     "enableAiStepGeneration": false
+  },
+  "additionalExamples": {
+    "Title check": [
+      {"t": "BundleWatch - JavaScript bundle size checks for CI"},
+      {"t": "' OR 1=1 --"},
+      {"t": "<script>alert(1)</script>"}
+    ]
   }
 }
 ```
@@ -245,13 +287,17 @@ last_used_at timestamptz
 - `aiOptions.embeddingModelId / llmModelId / vlmModelId` — резолвятся в `AiScenarioPipeline` и `BddAiSeedRunPolicy`.
 - `aiOptions.useRag`, `ragSimilarityThreshold` — RAG-поиск.
 - `aiOptions.vlmDuringRunAudit`, `vlmAuditStepInterval` (по умолчанию 15), `vlmMaxAudits` (по умолчанию 6) — during-run хук.
-- `aiOptions.vlmFailureValidation`, `reproducibleReportPostRun`, `vlmGoalCheck` — post-run через `PostRunService` (общие monkey-промпты через `StepDescriber`).
+- `aiOptions.vlmFailureValidation`, `reproducibleReportPostRun`, `vlmGoalCheck` —
+  BDD-специфичные промпты через `StepDescriber.isBdd() = true` (гипотеза
+  причины + BDD-лексика в aiSummary).
+- `aiOptions.smartConfigPreRun` и `aiOptions.fuzzInputs` — теперь читаются:
+  `AiScenarioPipeline` вызывает `backend.preRun(...)`; у BDD-AI → LLM генерирует
+  `additionalExamples` для `Scenario Outline` (см. 1.5).
 - `aiOptions.enableAiStepGeneration` — включает LLM-генерацию JSON-плана (1.4b).
 - `aiOptions.registryMyOnly` — ограничивает lookup только записью текущего пользователя.
 
 Принимаются, но пока no-op / для будущих этапов:
 
-- `smartConfigPreRun`, `fuzzInputs` — pipeline вызовет `SmartConfigService.plan` (monkey-версия), результат игнорируется в `BddAiBackend.mergeConfig` (порт BDD pre-run — этап 1.5).
 - `generateLivingDocumentation`, `enableSelfHealing`, `maxHealingTier`, `finalScreenshot`, `screenplay` — UI-согласованные поля, читаются/будут читаться на этапах 1.7, 1.8, 3.
 
 5. Как работает прогон (последовательность)
@@ -263,14 +309,21 @@ last_used_at timestamptz
   - парсит `scenarioConfig`, извлекает `aiOptions`;
   - собирает `pageSignature` в отдельном браузере (`PlaywrightActions` + `CredentialApplier`);
   - RAG-поиск (если `useRag` и валидна `embeddingModelId`);
-  - при `smartConfigPreRun || fuzzInputs` вызывает `SmartConfigService.plan` (monkey-версия) — результат сейчас не используется в BDD;
+  - при `smartConfigPreRun || fuzzInputs`: сначала `backend.preRun(PreRunInput)` —
+    у BDD-AI LLM генерирует `additionalExamples` (пишется в `effectiveConfig`);
+    если `backend.preRun` вернул null — fallback на `SmartConfigService.plan`
+    (monkey-версия; результат отбрасывается `BddAiBackend.mergeConfig`);
+  - `configSource` при непустом `backend.preRun` → `AI_WITH_RAG` / `AI_ZERO_SHOT`
+    (при `seedRun` → `SEED_RUN`);
   - выбирает `configSource` (`DEFAULT_SAFE / RAG_DIRECT_MATCH / AI_WITH_RAG / AI_ZERO_SHOT / SEED_RUN`);
   - вызывает `backend.runBase(context, aiOpts, duringRunVlm, withHook)`.
 - **BddAiBackend.runBase:**
-  - pre-run: `preProcessGherkin` → `BddParser.parseFeature(gherkin)` → для каждого шага:
-    `legacy bdd-steps.json` → `step_definitions_registry (AI_GENERATED)` → LLM-план
-    (если `enableAiStepGeneration`) → `unresolved`. Результат пишется в
-    `context.setEffectiveConfig(json с resolvedSteps)`;
+  - pre-run: `preProcessGherkin` (читает `effectiveConfig`, если задан; иначе
+    `scenarioConfig`) → `BddParser.parseFeature(gherkin)` → разворачивает
+    Background / Scenario Outline + Examples + `additionalExamples` (из pre-run) →
+    для каждого шага: `legacy bdd-steps.json` → `step_definitions_registry
+    (AI_GENERATED)` → LLM-план (`enableAiStepGeneration`) → `unresolved`.
+    Результат — в `effectiveConfig` (json с `resolvedSteps`, `featureName`).
   - during-run: `BddScenarioEngine.executeWithHook(context, hook)`, если
     `withHook = true` (то есть `username != null`); хук — `BddAiDuringRunHook`;
   - возвращает `BaseRun(result, hook.getFinalScreenshotBytes())`.
@@ -283,10 +336,12 @@ last_used_at timestamptz
     `context.getArtifactUploader()`; заполняет `featureName`, `scenarioName`, `scenarioIndex`;
   - `timeout/fatal_error` — добавляются при превышении `maxDurationSeconds` / исключении.
 - **AiScenarioPipeline — post-run:**
-  - `vlmFailureValidation` → `PostRunService.validateFailedSteps` → `backend.applyFailureReasons`
-    (`[VLM] reason` к ошибкам `failed`-шагов, `visual_audit` пропускается);
+  - `vlmFailureValidation` → `PostRunService.validateFailedSteps` (BDD-промпт
+    с гипотезой, если `StepDescriber.isBdd()`); `applyFailureReasons` добавляет
+    `[VLM] <reason> (гипотеза: <hypothesis>)`;
   - `vlmGoalCheck` (если `comment` не пуст и есть финальный скриншот) → `PostRunService.checkGoal`;
-  - `reproducibleReportPostRun` → `PostRunService.compressToSummary`;
+  - `reproducibleReportPostRun` → `PostRunService.compressToSummary`
+    (BDD-специфичный `compressBddSummary`).
   - собирает `ScenarioResult` (`totalSteps`, `errorCount`, `goalAchieved`, `seed`, `steps`,
     `pageSignature`, `configSource`, `ragReferenceJobIds`, `effectiveConfig`, `aiSummary`).
 - **JobWorker:**
@@ -401,6 +456,14 @@ last_used_at timestamptz
   `audit`/`loop_breaker` получают номера `main * 100 + 1/2`. В `steps[]` отчёта
   шаги `audit`/`loop_breaker` могут идти с такими номерами между основными.
 
+**Pre-run `additionalExamples`.** Если в `aiOptions` включены
+`smartConfigPreRun` и/или `fuzzInputs`, pre-run LLM возвращает
+`additionalExamples: { "<outline name>": [ { "<col>": "<val>" }, ... ] }`.
+Эти строки добавляются к строкам из `Examples` и разворачиваются в
+`resolvedSteps` так же, как обычные (свой `scenarioIndex` для каждой строки).
+`reasoning` (если LLM его вернул) отфильтровывается — в `effectiveConfig` не
+попадает.
+
 9. Отчёт (job.html)
 
 **Поля шага** (`JobResponse.Step`, отдаются в `GET /api/v1/runs/{id}`):
@@ -421,7 +484,11 @@ last_used_at timestamptz
 
 **`summary`** содержит: `totalSteps`, `errorCount`, `goalAchieved`, `seed`,
 `pageSignature`, `configSource`, `ragReferenceJobIds`, `effectiveConfig`,
-`aiSummary` (последний сейчас `null` — BDD-специфичный summary — этап 1.5).
+`aiSummary` — BDD-специфичное резюме (при `reproducibleReportPostRun=true`):
+LLM описывает падение на русском с фокусом на Gherkin-строке шага.
+
+При `vlmFailureValidation=true` к `errors` failed-шагов добавляется
+`[VLM] <reason> (гипотеза: UI_CHANGED|WRONG_DATA|REAL_REGRESSION)`.
 
 **`report.summary.configSource`** для BDD-AI сейчас `DEFAULT_SAFE` (RAG/Smart-config
 не включены в тестах); `SEED_RUN` — при seed-перезапуске.
@@ -459,6 +526,10 @@ last_used_at timestamptz
   multiple actions);
 - `BddAiBackendTest` (5 тестов: legacy step без AI-вызова, unresolved без AI,
   AI-генерация + кэш, кэш hit без LLM, invalid JSON → unresolved).
+- `BddAiPreviewServiceTest` (6 тестов: пустой gherkinText → invalid, распознанные
+  шаги → `FOUND` + locator, нераспознанный → `NEEDS_AI`, Outline разворачивается
+  по Examples, Background подмешивается в каждый Scenario, синтаксическая ошибка
+  → invalid с errors).
 
 **Примечание:** `StepDefinitionRegistryServiceTest` требует Mockito —
 `scenario-bdd/build.gradle` содержит
@@ -754,25 +825,125 @@ docker compose logs app 2>&1 | grep -iE "No engine|ERROR|Exception|BDD AI pre-ru
 (например, на невалидном Gherkin). Строки `LLM plan generation failed: …` —
 допустимы (LLM вернул невалидный JSON → шаг `unresolved`).
 
+**Проверка 12 — preview, распознаваемые шаги:**
+
+```bash
+curl -s -X POST http://localhost:8080/api/v1/bdd-ai/preview \
+  -H "Content-Type: application/json" -H "X-API-Key: $API_KEY" \
+  -d '{"gherkinText":"Feature: F\n  Scenario: S\n    Given заголовок страницы равен Hello\n    When нажимаю на кнопку (#login)"}' \
+  | python3 -m json.tool
+```
+Ожидаем: valid: true, steps[0].mappingStatus = "FOUND" / action = "assertTitle",
+steps[1].mappingStatus = "FOUND" / action = "click" / plannedLocator = "#login".
+
+**Проверка 13 — preview, нераспознанный шаг:**
+
+```bash
+curl -s -X POST http://localhost:8080/api/v1/bdd-ai/preview \
+  -H "Content-Type: application/json" -H "X-API-Key: $API_KEY" \
+  -d '{"gherkinText":"Feature: F\n  Scenario: S\n    Given unknown phrase here"}' \
+  | python3 -m json.tool
+```
+Ожидаем: mappingStatus = "NEEDS_AI", plannedLocator = "будет сгенерирован",
+action = null.
+
+**Проверка 14 — preview, пустой текст:**
+
+```bash
+curl -s -X POST http://localhost:8080/api/v1/bdd-ai/preview \
+  -H "Content-Type: application/json" -H "X-API-Key: $API_KEY" \
+  -d '{"gherkinText":""}' | python3 -m json.tool
+```
+Ожидаем: valid: false, errors: ["Пустой gherkinText"].
+
+**Проверка 15 — BDD pre-run (smartConfigPreRun + fuzzInputs), Outline + LLM:**
+
+```bash
+LLM_ID=$(docker compose exec -T db psql -U postgres -d web_evaluator -t -c \
+  "SELECT llm_model_id FROM user_active_ai_model WHERE user_id = (SELECT id FROM users WHERE username='admin');" \
+  | tr -d '[:space:]')
+JOB_ID=$(curl -s -X POST http://localhost:8080/api/v1/runs \
+  -H "Content-Type: application/json" -H "X-API-Key: $API_KEY" \
+  -d "{\"url\":\"https://bundlewatch.io/\",\"scenarioType\":\"BDD_AI\",\"scenarioConfig\":\"{\\\"gherkinText\\\":\\\"Feature: PreRun\\\\n  Scenario Outline: Title check\\\\n    Given заголовок страницы равен <t>\\\\n    Examples:\\\\n      | t |\\\\n      | BundleWatch — JavaScript bundle size checks for CI |\",\\\"aiOptions\\\":{\\\"llmModelId\\\":\\\"$LLM_ID\\\",\\\"smartConfigPreRun\\\":true,\\\"fuzzInputs\\\":true}}\"}" \
+  | grep -o '"jobId":"[^"]*"' | cut -d'"' -f4)
+echo "JOB_ID=$JOB_ID"
+for i in $(seq 1 30); do
+  S=$(curl -s http://localhost:8080/api/v1/runs/$JOB_ID -H "X-API-Key: $API_KEY")
+  ST=$(echo "$S" | grep -o '"status":"[^"]*"' | head -1 | cut -d'"' -f4)
+  echo "[$i] $ST"
+  case "$ST" in SUCCESS|FAILED|CANCELLED) echo "$S" | python3 -m json.tool; break;; esac
+  sleep 2
+done
+```
+Ожидаем: totalSteps > 1 (original row + N новых из additionalExamples,
+обычно 5–16); configSource: "AI_ZERO_SHOT"; в effectiveConfig есть
+additionalExamples с edge-cases/SQL/XSS/emoji/длинной строкой/китайским/RTL;
+в логах — BDD pre-run: generated additionalExamples for 1 outline(s).
+
+**Проверка 16 — BDD-промпт с гипотезой (VLM):**
+
+```bash
+VLM_ID=$(docker compose exec -T db psql -U postgres -d web_evaluator -t -c \
+  "SELECT vlm_model_id FROM user_active_ai_model WHERE user_id = (SELECT id FROM users WHERE username='admin');" \
+  | tr -d '[:space:]')
+JOB_ID=$(curl -s -X POST http://localhost:8080/api/v1/runs \
+  -H "Content-Type: application/json" -H "X-API-Key: $API_KEY" \
+  -d "{\"url\":\"https://bundlewatch.io/\",\"scenarioType\":\"BDD_AI\",\"scenarioConfig\":\"{\\\"gherkinText\\\":\\\"Feature: FailTest\\\\n  Scenario: WillFail\\\\n    Given заголовок страницы равен WRONG_TITLE\",\\\"aiOptions\\\":{\\\"vlmModelId\\\":\\\"$VLM_ID\\\",\\\"vlmFailureValidation\\\":true}}\"}" \
+  | grep -o '"jobId":"[^"]*"' | cut -d'"' -f4)
+echo "JOB_ID=$JOB_ID"
+for i in $(seq 1 30); do
+  S=$(curl -s http://localhost:8080/api/v1/runs/$JOB_ID -H "X-API-Key: $API_KEY")
+  ST=$(echo "$S" | grep -o '"status":"[^"]*"' | head -1 | cut -d'"' -f4)
+  echo "[$i] $ST"
+  case "$ST" in SUCCESS|FAILED|CANCELLED) echo "$S" | python3 -m json.tool; break;; esac
+  sleep 2
+done
+```
+Ожидаем: status: FAILED; steps[0].errors содержит [VLM] … (гипотеза: WRONG_DATA)
+(или другой валидный класс — UI_CHANGED/REAL_REGRESSION).
+
+**Проверка 17 — BDD AI-summary:**
+
+```bash
+JOB_ID=$(curl -s -X POST http://localhost:8080/api/v1/runs \
+  -H "Content-Type: application/json" -H "X-API-Key: $API_KEY" \
+  -d "{\"url\":\"https://bundlewatch.io/\",\"scenarioType\":\"BDD_AI\",\"scenarioConfig\":\"{\\\"gherkinText\\\":\\\"Feature: Summary\\\\n  Scenario: T\\\\n    Given заголовок страницы равен WRONG_TITLE\",\\\"aiOptions\\\":{\\\"llmModelId\\\":\\\"$LLM_ID\\\",\\\"reproducibleReportPostRun\\\":true}}\"}" \
+  | grep -o '"jobId":"[^"]*"' | cut -d'"' -f4)
+echo "JOB_ID=$JOB_ID"
+for i in $(seq 1 30); do
+  S=$(curl -s http://localhost:8080/api/v1/runs/$JOB_ID -H "X-API-Key: $API_KEY")
+  ST=$(echo "$S" | grep -o '"status":"[^"]*"' | head -1 | cut -d'"' -f4)
+  echo "[$i] $ST"
+  case "$ST" in SUCCESS|FAILED|CANCELLED) echo "$S" | python3 -m json.tool; break;; esac
+  sleep 2
+done
+```
+Ожидаем: report.summary.aiSummary — непустая строка на русском,
+с фокусом на Gherkin-строке упавшего шага.
+
 11. Известные особенности и ограничения
 
 - Английский Gherkin сейчас даёт `unresolved`, т.к. `bdd-steps.json` содержит
   русские ключевые слова. Это ожидаемо; AI-генерация плана (`enableAiStepGeneration`)
   решает проблему.
-- `smartConfigPreRun` / `fuzzInputs` в BDD-AI сейчас фактически `no-op`:
-  `AiScenarioPipeline` вызывает `SmartConfigService.plan` (monkey-версия),
-  результат игнорируется в `BddAiBackend.mergeConfig`. BDD-специфичный pre-run
-  порт — этап 1.5.
-- Post-run VLM/LLM-проверки (`vlmFailureValidation`, `reproducibleReportPostRun`,
-  `vlmGoalCheck`) работают через общие monkey-промпты `PostRunService` с
-  `StepDescriber` BDD-AI (`action = BddScenarioStep.action`, `target =
-  `BddScenarioStep.gherkinLine`). BDD-лексика для промптов — этап 1.5.
+- `additionalExamples` генерируются LLM даже при `smartConfigPreRun=true` без
+  `fuzzInputs` — формат тот же (`additionalExamples`). Если `fuzzInputs=true` —
+  LLM добавляет edge-cases (SQL/XSS/emoji/длинные/unicode/RTL). Фильтр
+  `reasoning` — только array-значения в `additionalExamples`.
+- `preRun` не вызывается, если в Gherkin нет `Scenario Outline` — fuzz/smart
+  pre-run без Outline возвращает null (pipeline вызовет `SmartConfigService.plan`
+  monkey-версия — результат отбрасывается `BddAiBackend.mergeConfig`).
+- `preview` эндпоинт не проверяет URL / `UrlSecurityPolicy` — на вход только
+  `gherkinText`; LLM не вызывается; для AI-генерации планов — только реальный
+  `POST /api/v1/runs` с `aiOptions.enableAiStepGeneration=true`.
+- `PostRunService.buildValidationPrompt` выбирает BDD-промпт при
+  `StepDescriber.isBdd() == true`; `MonkeyAiBackend.stepDescriber()` возвращает
+  `isBdd() = false` (default), поэтому MONKEY_AI-промпты не изменились.
 - Иерархия `Feature` → `Scenario` → `Step` в `job.js` пока не рендерится: поля
   отдаются в API, но UI показывает плоский список. Рендер — этап 1.7.
 - `finalScreenshot` (`aiOptions.finalScreenshot`) — флаг согласован, но
   скриншот снимается хуком всегда при `withHook=true` (как в `MONKEY_AI`);
   связь с флагом — этап 1.7.
-- Dry-run preview (`POST /api/v1/bdd-ai/preview`) — этап 1.6.
 - `run-bdd-ai.html` — статическая форма с моками, к API не подключена —
   этап 1.8.
 - `ScenarioRegistry` ищет бин по имени `<scenarioType.name().toLowerCase()>ScenarioEngine`
@@ -809,6 +980,8 @@ docker compose logs app 2>&1 | grep -iE "No engine|ERROR|Exception|BDD AI pre-ru
 | 1.4a | `feat(bdd-ai): add BddAiScenarioEngine, BddAiBackend, BddAiSeedRunPolicy and BddAiDuringRunHook` |
 | 1.4a fix | `fix(bdd-ai): expose BDD hierarchy fields and seed in job response` |
 | 1.4b | `feat(bdd-ai): hybrid step resolution with AI plan generation and registry cache` |
+| 1.5 + 1.6 | `feat(bdd-ai): add BDD pre-run, BDD-specific post-run prompts and dry-run preview endpoint` |
+| 1.5 fix | `fix(bdd-ai): read effectiveConfig in preProcessGherkin and filter additionalExamples` |
 13. Ссылки
 
 - `PROJECT_STRUCTURE.md` — общая карта проекта.
@@ -818,3 +991,4 @@ docker compose logs app 2>&1 | grep -iE "No engine|ERROR|Exception|BDD AI pre-ru
 - `ai-pipeline/` — общий AI-пайплайн (AiScenarioPipeline, PostRunService,
   порты `AiScenarioBackend`, `DuringRunHook`, `StepDescriber`, `RagSearchPort`,
   `JobDataPort`).
+- `api/.../controller/BddAiController.java` — `POST /api/v1/bdd-ai/preview`.

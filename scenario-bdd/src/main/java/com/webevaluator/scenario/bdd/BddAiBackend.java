@@ -80,9 +80,12 @@ public class BddAiBackend implements AiScenarioBackend {
         }
         int auditInterval = aiOpts.path("vlmAuditStepInterval").asInt(15);
         int maxAudits = aiOpts.path("vlmMaxAudits").asInt(6);
+        boolean finalScreenshot = aiOpts.path("finalScreenshot").asBoolean(false);
         BddAiDuringRunHook hook = new BddAiDuringRunHook(duringRunVlm, auditInterval, maxAudits,
+                finalScreenshot,
                 chatService, context.getArtifactUploader(), context.getJobId(), objectMapper);
         ScenarioResult result = baseEngine.executeWithHook(context, hook);
+        result.setFinalScreenshotUrl(hook.getFinalScreenshotUrl());
         return new BaseRun(result, hook.getFinalScreenshotBytes());
     }
 

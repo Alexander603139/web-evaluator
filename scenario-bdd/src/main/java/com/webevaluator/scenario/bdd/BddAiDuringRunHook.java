@@ -30,6 +30,7 @@ public class BddAiDuringRunHook implements DuringRunHook {
     private final AiModelConfig vlmConfig;
     private final int auditInterval;
     private final int maxVisionAudits;
+    private final boolean captureFinalScreenshot;
     private final ChatService chatService;
     private final ArtifactUploader uploader;
     private final UUID jobId;
@@ -167,6 +168,10 @@ public class BddAiDuringRunHook implements DuringRunHook {
 
     @Override
     public void onBeforeClose(PlaywrightActions playwright) {
+        if (!captureFinalScreenshot) {
+            log.debug("Final screenshot skipped (finalScreenshot=false)");
+            return;
+        }
         try {
             finalScreenshotBytes = playwright.takeViewportScreenshot();
             if (uploader != null) {

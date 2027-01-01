@@ -19,4 +19,5 @@ public class ScenarioResult {
     private List<String> ragReferenceJobIds;    // <--- новое (id RAG-примеров)
     private String effectiveConfig;             // <--- новое (JSON эффективного конфига + reasonin
     private String aiSummary;
+    private String finalScreenshotUrl;
 }

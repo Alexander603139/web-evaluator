@@ -49,6 +49,8 @@ public class JobResponse {
         private List<String> ragReferenceJobIds;  // <--- новое
         private String effectiveConfig;           // <--- новое
         private String aiSummary;
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private String finalScreenshotUrl;
     }
 
     @Data

@@ -45,8 +45,7 @@ public class RunController {
     private final RagReindexStatusRepository ragReindexStatusRepository;
     private final ArtifactStorageService artifactStorageService;
 
-    private static final Pattern SCREENSHOT_FILE = Pattern.compile("^(step|audit)_\\d+_screenshot\\.png$");
-
+    private static final Pattern SCREENSHOT_FILE = Pattern.compile("^(step|audit|final)(_\\d+)?_screenshot\\.png$");
     // Вспомогательный метод для получения текущего пользователя
     private User getCurrentUser() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();

@@ -235,6 +235,7 @@ public class AiScenarioPipeline {
                 .ragReferenceJobIds(ragReferenceJobIds)
                 .effectiveConfig(effectiveConfig)
                 .aiSummary(aiSummary)
+                .finalScreenshotUrl(base.getFinalScreenshotUrl())
                 .build();
     }
 
