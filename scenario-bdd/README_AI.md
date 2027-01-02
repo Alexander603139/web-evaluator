@@ -116,11 +116,29 @@ FeatureAst
        `definition_version = 1`, `confidence = 0.800`); при ошибке LLM/парсинга —
        `unresolved`.
     4. **`unresolved`** — если все варианты не сработали; шаг попадёт в отчёт как
-       `failed` с причиной «Команда не распознана».
+       `failed` с причиной:
+       - legacy BDD → `"Шаг не распознан. Проверьте команду в bdd-steps.json."`
+       - BDD-AI (в конфиге есть `aiOptions`) → `"Шаг не распознан. Добавьте команду
+         в bdd-steps.json или включите AI-генерацию шагов (enableAiStepGeneration)."`
+- `StepDefinitionNormalizer` — **нормализует только** trim / lowercase / collapse
+  whitespace. Кавычки, скобки, числа, placeholder'ы **не свёртываются** в `<str>` /
+  `<arg>` / `<num>` / `<ph>` — разные значения (`"Docs"` vs `"Blog"`) дают разные
+  ключи кэша. Это гарантирует, что `Scenario Outline` с разными `Examples`
+  получает разные AI-планы (а не один общий).
+- **LLM-промпт `tryGeneratePlan`** передаёт `pageSignature` (JSON страницы:
+  `title`, `url`, `interactiveTexts`, `fields`, `buttons`, `links`) — LLM выбирает
+  реальные селекторы (`text=…`, `[href=…]`, `tag`, `data-testid=…`).
+  Инструкции в промпте:
+  - каждая `Scenario` / строка `Examples` **независима** — после предыдущей URL
+    может быть любой; для шага «открыл страницу X» LLM генерирует
+    `{"type":"navigate","url":"X"}`;
+  - для «URL содержит Y» → `{"type":"expect","condition":"urlContains","expected":"Y"}`;
+  - для «URL равен Y» → `{"type":"expect","condition":"url","expected":"Y"}`.
 - `BddPlanExecutor` — исполняет JSON-план: `click`, `doubleClick`, `hover`, `type`,
-  `pressKey`, `pressEnter`, `selectOption`, `check`, `uncheck`, `dragAndDrop`,
-  `scroll`, `goBack`, `reload`, `waitForLoadState`, `wait`, `expect` (`visible` /
-  `text`). Формат плана: `{"version": 1, "actions": [...]}`.
+  `pressKey`, `pressEnter`, **`navigate`**, `selectOption`, `check`, `uncheck`,
+  `dragAndDrop`, `scroll`, `goBack`, `reload`, `waitForLoadState`, `wait`, `expect`
+  (`visible` / `text` / `url` / `urlContains`). Формат плана:
+  `{"version": 1, "actions": [...]}`.
 - `BddScenarioEngine.perform` обрабатывает `action = "plan"` через `BddPlanExecutor`.
 
 **1.5. BDD pre-run и BDD-специфичные post-run промпты**
@@ -181,6 +199,11 @@ FeatureAst
   (`loop_breaker`, `visual_audit` без `featureName`/`scenarioName`) — отдельная группа
   «Служебные шаги» в конце таблицы. Обработчик клика по кнопке финального скриншота:
   `GET /api/v1/runs/{jobId}/screenshots/final_screenshot.png` (через `window.wev.api.getScreenshotUrl`).
+- **HTML-отчёт** (`ArtifactStorageService.generateHtmlReport`) — переписан:
+  вместо таблицы `# | Action | Status | URL` — две секции `Summary` и `Steps` как
+  pretty-printed JSON (`objectMapper.writerWithDefaultPrettyPrinter()`), HTML-escape
+  (`<`, `>`, `&`), CSS-стили (белый фон, моноширинный шрифт, бордеры). Работает
+  одинаково для всех сценариев (MONKEY / MONKEY_AI / BDD / BDD_AI).
 
 ## 2. Что НЕ реализовано (следующие этапы)
 
@@ -238,6 +261,11 @@ FeatureAst
 | `api` | `RunController` (правка 1.7) | regex `SCREENSHOT_FILE` включает `final(_\d+)?_screenshot\.png` |
 | `admin-ui` | `job.html` (правка 1.7) | `#final-screenshot-link` в блоке «Артефакты» |
 | `admin-ui` | `job.js` (правка 1.7) | `renderStepsHierarchy` (Feature/Scenario/Step) + обработчик final-скриншота |
+| `scenario-bdd` | `StepDefinitionNormalizer` (правка) | только trim/lowercase/whitespace — без свёртки значений в `<str>`/`<arg>`/`<num>`/`<ph>` |
+| `scenario-bdd` | `BddPlanExecutor` (правка) | `+navigate`; `expect` — `+url` / `+urlContains` |
+| `scenario-bdd` | `BddAiBackend.tryGeneratePlan` (правка) | передаёт `pageSignature` в LLM; промпт: независимость Examples, `navigate` для open-page, URL-условия |
+| `scenario-bdd` | `BddScenarioEngine` (правка) | `+isBddAi(context)` — выбирает текст для `unresolved` (legacy vs BDD-AI) |
+| `reporting` | `ArtifactStorageService.generateHtmlReport` (правка) | pretty JSON + HTML-escape + CSS вместо таблицы `# | Action | Status | URL` |
 
 ### Миграции
 
@@ -430,13 +458,19 @@ last_used_at timestamptz
 - `type` — `selector`, `text`
 - `pressKey` — `selector`, `key`
 - `pressEnter`, `goBack`, `reload` — без полей
+- **`navigate`** — `url` (для шагов «открыл страницу X»; каждая `Scenario`/строка
+  `Examples` независима — LLM генерирует `navigate`, а не `waitForLoadState`)
 - `selectOption` — `selector`, `value`
 - `check`, `uncheck` — `selector`
 - `dragAndDrop` — `source`, `target`
 - `scroll` — `dx`, `dy`
 - `waitForLoadState` — `state` (`load` / `domcontentloaded` / `networkidle`)
 - `wait` — `ms`
-- `expect` — `selector`, `condition` (`visible` | `text`), `expected`
+- `expect`:
+  - `condition: "visible"` — `selector` (проверка видимости);
+  - `condition: "text"` — `selector`, `expected` (сравнение текста элемента);
+  - **`condition: "url"`** — `expected` (точное совпадение `page.url()`);
+  - **`condition: "urlContains"`** — `expected` (вхождение подстроки в `page.url()`).
 
 `version` используется как `definition_version` в ключе кэша
 `step_definitions_registry` (при изменении формата плана старые записи
@@ -483,6 +517,13 @@ last_used_at timestamptz
 - `Scenario Outline + Examples` разворачивается: на каждую строку `Examples`
   — свой `scenarioIndex` (`0`, `1`, `2`, …), с подстановкой `<placeholder>` → значение
   из строки.
+- **Ключ кэша AI-плана** — нормализованная фраза после подстановки (значения
+  **не свёртываются**): `нажимает на ссылку "Docs"` и `нажимает на ссылку "Blog"`
+  дают **разные** ключи → разные JSON-планы → разные селекторы. `Scenario Outline`
+  с 4 строками `Examples` корректно получает 4 разных плана.
+- **`Given открыл страницу X`** — LLM генерирует `navigate` (а не `waitForLoadState`),
+  потому что каждая строка `Examples` независима: после предыдущей URL может быть
+  уже не на главной.
 - `mainStepCounter` в `BddScenarioEngine` — стабильный номер основного шага;
   `audit`/`loop_breaker` получают номера `main * 100 + 1/2`. В `steps[]` отчёта
   шаги `audit`/`loop_breaker` могут идти с такими номерами между основными.
@@ -512,6 +553,10 @@ last_used_at timestamptz
 - Шаг `plan` показывается в отчёте как `action = "plan"`; `args.plan` (сам JSON)
   в `JobResponse.Step` не выводится — только `expected`/`actual` (если `expect`
   внутри плана вернул значения) и `errors` при падении.
+- `errors` для `action="unresolved"`:
+  - legacy BDD → `["Шаг не распознан. Проверьте команду в bdd-steps.json."]`;
+  - BDD-AI → `["Шаг не распознан. Добавьте команду в bdd-steps.json или включите
+    AI-генерацию шагов (enableAiStepGeneration)."].
 
 **`summary`** содержит: `totalSteps`, `errorCount`, `goalAchieved`, `seed`,
 `pageSignature`, `configSource`, `ragReferenceJobIds`, `effectiveConfig`,
@@ -525,6 +570,12 @@ LLM описывает падение на русском с фокусом на
 
 **`report.summary.configSource`** для BDD-AI сейчас `DEFAULT_SAFE` (RAG/Smart-config
 не включены в тестах); `SEED_RUN` — при seed-перезапуске.
+
+**HTML-отчёт** (`report.html` в S3) — pretty-printed JSON в двух секциях
+`Summary` и `Steps` (CSS: белый фон, моноширинный шрифт, 2-пробельные отступы).
+HTML-escape (`<`, `>`, `&`) — безопасно для любых значений (например, `<script>`
+в fuzz-данных). Старая таблица `# | Action | Status | URL` удалена — она не
+работала для BDD-AI (`action="plan"` неинформативно).
 
 **Иерархия `Feature` → `Scenario` → `Step`** в `job.js` — рендерится через
 `renderStepsHierarchy`. Если у шагов есть `featureName` или `scenarioName` —
@@ -1129,6 +1180,13 @@ print('has_hierarchy =', has_hier)
 - `BddScenarioStep` — `@SuperBuilder(toBuilder = true)` (как в `ScenarioStep`
   и `MonkeyScenarioStep`); без `toBuilder = true` `bs.toBuilder()` в
   `BddAiBackend.applyFailureReasons` не работает.
+- `StepDefinitionNormalizer` больше не свёртывает значения в `<str>`/`<arg>`/`<num>`/`<ph>` — ключ кэша теперь по полной нормализованной фразе. Это гарантирует разные JSON-планы для разных `Examples` (см. 1.4b). Плата — меньше переиспользования кэша между разными значениями (`user enters "admin"` vs `user enters "wrong"` вызывают LLM отдельно).
+- **LLM-генерация планов зависит от `pageSignature`.** Если `pageSignature` не собрался (например, ошибка навигации при сборе), LLM угадывает селекторы — таймауты. Это fallback-поведение, не баг.
+- **`navigate` в JSON-плане** — LLM генерирует для шагов «открыл страницу X». `BddPlanExecutor` выполняет `page.navigate(url)`. Каждая строка `Examples` переоткрывает страницу заново (пошаговая изоляция), что увеличивает общее время прогона.
+- **`BddAiDuringRunHook` loop breaker** — срабатывает после 5 неизменных DOM/URL; создаёт шаг `loop_breaker` с `action="escape"|"close_modal"|"go_back"|"reload"`, `status="success"`, `errors=[<действие>]` (имя действия, не ошибка), `featureName=null`, `scenarioName=null`. В `errorCount` не входит; в `job.js` выводится в отдельной группе «Служебные шаги».
+- **HTML-отчёт** единый для всех сценариев — pretty JSON + HTML-escape. Старая таблица `# | Action | Status | URL` удалена.
+- **`finalScreenshotUrl`** — presigned URL (TTL 1 час), отдаётся в `report.summary.finalScreenshotUrl`; скачивание — через `GET /api/v1/runs/{jobId}/screenshots/final_screenshot.png` (свежий presigned URL, ссылка не протухает).
+- **`JobResponse.ReportData.artifacts`** (правка 1.8a) — `htmlReport` теперь реально прокидывается в API; `job.js` показывает кнопку «📄 Открыть HTML-отчёт» по presigned URL (раньше был унаследованный баг — поле не заполнялось).
 
 12. История коммитов (Этап 1)
 
@@ -1142,6 +1200,13 @@ print('has_hierarchy =', has_hier)
 | 1.5 + 1.6 | `feat(bdd-ai): add BDD pre-run, BDD-specific post-run prompts and dry-run preview endpoint` |
 | 1.5 fix | `fix(bdd-ai): read effectiveConfig in preProcessGherkin and filter additionalExamples` |
 | 1.7 | `feat(bdd-ai): add feature/scenario hierarchy in report and finalScreenshot flag` |
+| 1.4b fix 1 | `feat(bdd-ai): pass pageSignature to LLM for AI step plan generation` |
+| 1.4b fix 2 | `feat(bdd-ai): add URL assertions to plan executor and improve LLM prompt for open-page and URL checks` |
+| 1.4b fix 3 | `fix(bdd-ai): preserve quoted values in StepDefinitionNormalizer cache key` |
+| 1.4b fix 4 | `fix(bdd-ai): generate navigate for Given open-page steps in AI plans (multi-Example semantics)` |
+| 1.8a | `fix(bdd-ai): expose artifacts in JobResponse and use presigned HTML report URL` |
+| 1.8b | `feat(bdd-ai): integrate BDD-AI into run form, preview button and fix HTML report artifacts` |
+| 1.7 + 1.8 polish | `feat(bdd-ai): pretty JSON HTML report with HTML-escape and clearer unresolved step message` |
 13. Ссылки
 
 - `PROJECT_STRUCTURE.md` — общая карта проекта.
